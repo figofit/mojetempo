@@ -13,6 +13,11 @@ import {buildOlda} from './build_olda.mjs';
 export const PROJECT='figofit-mojetempo';
 export const DOMAIN='moje.itfit.cz';
 export const DATABASE='mojetempo-db';
+export const STRENGTH_SERVICE='itfit-silovy-denik';
+export function pagesConfig(database,strength=false) {
+  const base=`name = "${PROJECT}"\npages_build_output_dir = "./public"\ncompatibility_date = "2026-10-29"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "${DATABASE}"\ndatabase_id = "${database.uuid}"\n`;
+  return base+(strength?`[[services]]\nbinding = "SILA_SERVICE"\nservice = "${STRENGTH_SERVICE}"\n`:'');
+}
 
 function hideSecrets(value,environment=process.env) {
   let message=String(value||'');
@@ -120,11 +125,12 @@ export async function deployOriginalOlda({api,database,accountId,token}) {
 export async function deployPages({accountId,token}) {
   const api=cloudflareAPI(accountId,token);
   console.log('[Moje tempo] Krok: samostatná databáze D1 a projekt Pages');
-  const {database}=await ensureProject(api);
+  const {database,project}=await ensureProject(api);
+  const strength=project.deployment_configs?.production?.services?.SILA_SERVICE?.service===STRENGTH_SERVICE;
   console.log('[Moje tempo] Krok: sestavení serverové části pro Pages');
-  const stage=await preparePages();
+  const stage=await preparePages({strength});
   try {
-    await writeFile(join(stage.directory,'wrangler.toml'),`name = "${PROJECT}"\npages_build_output_dir = "./public"\ncompatibility_date = "2026-10-29"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "${DATABASE}"\ndatabase_id = "${database.uuid}"\n`);
+    await writeFile(join(stage.directory,'wrangler.toml'),pagesConfig(database,strength));
     const cli=join(ROOT,'node_modules/wrangler/bin/wrangler.js');
     console.log('[Moje tempo] Krok: odeslání aplikace do Pages');
     // Pages discovers wrangler.toml from cwd and rejects the global --config flag.
@@ -136,8 +142,13 @@ export async function deployPages({accountId,token}) {
     if(result.status!==0)throw wranglerFailure(result,environment);
     console.log('[Moje tempo] Krok: připojení moje.itfit.cz k projektu Pages');
     await attachDomain(api);
-    console.log('[Moje tempo] Krok: původní Oldova aplikace se stejnou D1');
-    await deployOriginalOlda({api,database,accountId,token});
+    // A gateway-only release does not publish a new version of the separate coached diary.
+    const target=spawnSync('git',['log','-1','--format=%(trailers:key=ITFIT-Deploy,valueonly)'],{cwd:ROOT,encoding:'utf8'});
+    const gatewayOnly=target.status===0&&target.stdout.trim()==='strength-gateway';
+    if(!gatewayOnly){
+      console.log('[Moje tempo] Krok: původní Oldova aplikace se stejnou D1');
+      await deployOriginalOlda({api,database,accountId,token});
+    }
     console.log(`Moje tempo Pages deployed: https://${PROJECT}.pages.dev/`);
     console.log(`DNS CNAME: moje -> ${PROJECT}.pages.dev ; vlastní doména ${DOMAIN}`);
   }finally{await rm(stage.directory,{recursive:true,force:true});}
