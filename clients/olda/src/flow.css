@@ -168,3 +168,409 @@ details.olda-open>summary::-webkit-details-marker{display:none}
 .olda-row-answer .olda-link{padding:4px 6px}
 .olda-row-answer .olda-link:not(.is-yes){color:var(--muted,#9aa395)}
 @media(max-width:900px){.olda-slot .olda-row-answer{grid-column:2/-1;justify-self:start}.olda-slot .olda-row-answer .olda-link{padding:2px 0}}
+
+/* Středa jako střed (2026-12): hero, týdenní kroužek, mapa týdnů, cviky a zápis tréninku. */
+:root{--gold:#ffd166;--ink-2:#c6d3b4;--deep:#141a10}
+.olda-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px 28px;align-items:center;padding:28px 30px;margin:4px 0 16px;border-radius:28px;background:#1f2a18;border:1px solid #435331}
+.olda-hero:before{content:'St';position:absolute;z-index:-1;right:-14px;top:-62px;font-size:260px;font-weight:900;line-height:1;letter-spacing:-.07em;color:rgba(215,248,120,.05);pointer-events:none}
+.olda-hero-copy .eyebrow{margin-bottom:12px}
+.olda-hero-hi{font-size:16px;color:var(--ink-2)}
+.olda-hero-title{display:grid;margin:2px 0 0;line-height:.9;letter-spacing:0}
+.olda-hero-title span{font-size:clamp(20px,3vw,26px);font-weight:750;letter-spacing:-.02em;color:#eef3e3}
+.olda-hero-title strong{font-size:clamp(84px,11vw,132px);font-weight:900;letter-spacing:-.065em;color:var(--lime);line-height:.95;margin-left:-4px}
+.olda-hero-sub{color:var(--ink-2);font-size:14px;margin-top:10px;max-width:42ch}
+.olda-hero-week{display:flex;align-items:center;gap:16px;padding:16px;border-radius:22px;background:rgba(0,0,0,.24)}
+.olda-hero-week strong{font-size:17px;letter-spacing:-.01em}
+.olda-ring{position:relative;width:108px;height:108px;flex:none}
+.olda-ring svg{display:block;width:100%;height:100%}
+.olda-ring-seg{fill:none;stroke-width:13;stroke-linecap:butt;transition:stroke .3s}
+.olda-ring-seg.is-joint{stroke:var(--lime)}
+.olda-ring-seg.is-solo{stroke:#eef3e3}
+.olda-ring-seg.is-empty{stroke:#2f3a27}
+.olda-ring span{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}
+.olda-ring b{font-size:32px;font-weight:850;letter-spacing:-.03em}
+.olda-ring small{font-size:12px;color:var(--muted);margin-top:2px}
+.olda-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12.5px;color:var(--muted);margin:4px 0 0}
+.olda-legend i,.olda-dots i{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.olda-legend>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+i.is-joint{background:var(--lime)}
+i.is-solo{background:#eef3e3}
+i.is-empty{border:1.5px dashed #5b6a4b}
+i.is-cardio{background:var(--cardio);border-radius:3px!important;transform:rotate(45deg) scale(.78)}
+.olda-note{grid-column:1/-1;margin:0;padding:16px 18px;border-radius:20px;background:var(--deep);border:1px solid #3a4830}
+.olda-note figcaption{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--lime);font-weight:700}
+.olda-note blockquote{margin:6px 0 8px;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:20px;line-height:1.4;color:#eef3e3;white-space:pre-wrap;overflow-wrap:anywhere}
+.olda-note p{font-size:12.5px;color:var(--muted)}
+button.olda-note.is-empty{display:flex;gap:10px;align-items:center;width:100%;border-style:dashed;color:var(--ink-2);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.olda-hero-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.olda-hero .olda-hero-actions{margin:0}
+.olda-hero-actions .button{min-height:54px;border-radius:16px;font-size:15px;padding:0 20px}
+.olda-cta{font-size:16px!important}
+.olda-hero .olda-readnote{grid-column:1/-1}
+.olda-columns{display:grid;gap:0}
+@media(min-width:1100px){.olda-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-bottom:16px}.olda-columns>.olda-card{margin:0}}
+.olda-card-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.olda-card-head h2{font-size:18px;letter-spacing:-.01em}
+.olda-hello-sub{color:var(--muted);font-size:14px;max-width:58ch}
+
+/* Co říkal Olda: celý týden na pár klepnutí. */
+.olda-tally{display:grid;gap:10px}
+.olda-tally h3{font-size:16px}
+.olda-tally-row{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:10px}
+.olda-tally-row>span{font-size:13px;color:var(--muted);font-weight:650}
+.olda-tally-row>div{display:flex;flex-wrap:wrap;gap:6px}
+.olda-chip-btn{min-width:44px;min-height:42px;padding:0 12px;border-radius:12px;border:1px solid var(--line-strong);background:var(--deep);color:var(--ink);font:inherit;font-weight:750;font-size:14px;cursor:pointer;transition:background .15s,transform .1s}
+.olda-chip-btn:active{transform:scale(.96)}
+.olda-chip-btn.is-on{background:var(--lime);color:#1c2510;border-color:var(--lime)}
+.olda-chip-btn:disabled{opacity:.35;cursor:default}
+.olda-said-field{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.olda-said-field input,.olda-add-ex input,.olda-note-field textarea,.olda-date input,#olda-note-text{min-height:44px;border-radius:12px;padding:8px 12px;background:#10150d;border:1px solid var(--line-strong);color:var(--ink);font-size:15px}
+.olda-said{font-style:italic;color:var(--ink-2);font-size:14px;overflow-wrap:anywhere}
+.olda-tally.is-read p{color:var(--ink-2)}
+.olda-sheet-actions{display:flex;gap:10px;justify-content:flex-end}
+
+/* Tréninky a cviky */
+.olda-session-list{display:grid;gap:10px}
+.olda-session-card{display:grid;gap:8px;padding:14px 16px;border-radius:16px;background:var(--deep);border:1px solid var(--line)}
+.olda-session-card header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.olda-session-card header .olda-link{margin-left:auto}
+.olda-tag{font-size:12px;font-weight:750;padding:3px 9px;border-radius:99px;background:var(--raised);color:var(--ink-2)}
+.olda-tag.is-joint{background:rgba(215,248,120,.14);color:var(--lime)}
+.olda-energy-tag{font-size:12px;color:var(--muted)}
+.olda-ex-summary{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.olda-ex-summary li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;padding-bottom:6px;border-bottom:1px solid #222b1c}
+.olda-ex-summary li:last-child{border-bottom:0;padding-bottom:0}
+.olda-ex-summary small{color:var(--muted);font-size:13px;text-align:right}
+.olda-star{color:var(--gold)}
+.olda-mini-lifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.olda-mini-lift{display:grid;gap:2px;padding:12px 14px;border-radius:16px;background:var(--deep);border:1px solid var(--line);color:inherit;text-decoration:none}
+.olda-mini-lift span{font-size:13px;color:var(--ink-2)}
+.olda-mini-lift b{font-size:24px;font-weight:850;letter-spacing:-.03em;color:var(--lime)}
+.olda-mini-lift small{font-size:12px;color:var(--muted)}
+.olda-spark{display:block;width:100%;height:auto;margin:4px 0}
+.olda-spark polyline{fill:none;stroke:var(--lime);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.olda-spark circle{fill:var(--lime)}
+a.olda-strip-weeks{display:block;color:inherit;text-decoration:none}
+.olda-week-strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.olda-week-strip>div{display:grid;justify-items:center;align-content:end;gap:8px;min-height:96px;padding:10px 2px 8px;border-radius:12px;background:var(--deep)}
+.olda-week-strip>div.is-current{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.olda-week-strip .olda-dots{flex-direction:column-reverse;flex-wrap:nowrap;gap:4px}
+.olda-week-strip .olda-dots small{display:none}
+.olda-week-strip small{font-size:11px;color:var(--muted)}
+.olda-sick-mark{font-size:11px;color:var(--no);writing-mode:vertical-rl;transform:rotate(180deg)}
+
+/* Týdny */
+.olda-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:8px}
+.olda-tile{display:grid;gap:2px;padding:14px 14px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.olda-tile b{font-size:clamp(26px,5vw,34px);font-weight:850;letter-spacing:-.03em;line-height:1.1}
+.olda-tile span{font-size:12.5px;color:var(--muted)}
+.olda-tile.is-joint b{color:var(--lime)}
+.olda-tile.is-cardio b{color:var(--cardio)}
+.olda-tiles-note{margin:0 0 6px}
+.olda-tiles~.olda-legend{margin:6px 0 12px}
+.olda-weeks{display:grid;gap:4px;padding:10px}
+.olda-weeks>.olda-hint{padding:4px 10px 6px}
+.olda-week-row{border-radius:16px;border:1px solid transparent}
+.olda-week-row.is-open{background:var(--deep);border-color:var(--line-strong);padding-bottom:14px}
+.olda-week-row.is-open .olda-tally{padding:4px 14px 0}
+.olda-week-line{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:50px;padding:10px 12px;border:0;border-radius:14px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.olda-week-line:hover{background:#171e13}
+.olda-week-row.is-current .olda-when{color:var(--lime)}
+.olda-dots{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.olda-dots small{font-size:11px;color:var(--cardio);margin-left:-2px}
+.olda-state.is-sick{color:var(--no);background:rgba(242,165,142,.1)}
+.olda-goal{margin:0 0 16px}
+.olda-goal form{display:grid;gap:12px;max-width:420px}
+.olda-story{margin-top:28px}
+.olda-story>.eyebrow{margin-bottom:12px}
+
+/* Cviky */
+.olda-lifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:16px}
+.olda-lift{display:grid;gap:4px;align-content:start;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line)}
+.olda-lift-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.olda-lift-head h3{font-size:15px}
+.olda-lift-now b{font-size:30px;font-weight:850;letter-spacing:-.03em;color:var(--lime)}
+.olda-lift-now small{margin-left:6px;font-size:15px;color:var(--muted)}
+.olda-lift-meta{font-size:12.5px;color:var(--muted)}
+.olda-lift .olda-sheet-button{margin:6px 0 0;padding:7px 12px;font-size:12.5px}
+.olda-badge{font-size:12px;font-weight:750;padding:3px 9px;border-radius:99px;background:var(--raised);color:var(--ink-2);white-space:nowrap}
+.olda-badge.is-record,.olda-lift-head .olda-badge{background:rgba(255,209,102,.15);color:var(--gold)}
+.olda-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.olda-table th,.olda-table td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.olda-table th{font-size:12px;color:var(--muted);font-weight:600}
+
+/* Zápis tréninku: jedna obrazovka, palec stačí. */
+.olda-session-dialog{width:min(660px,calc(100vw - 24px));max-height:92dvh;padding:0;border-radius:26px;border:1px solid var(--line-strong);background:#161b12;color:var(--ink);overflow:hidden}
+.olda-session-dialog::backdrop{background:rgba(5,7,4,.72);backdrop-filter:blur(4px)}
+.olda-session-dialog[open]{animation:olda-rise .22s ease-out}
+@keyframes olda-rise{from{transform:translateY(18px)}to{transform:none}}
+.olda-session-form{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:92dvh}
+.olda-session-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.olda-session-head .eyebrow{margin-bottom:4px}
+.olda-session-head h2{font-size:24px;letter-spacing:-.025em}
+.olda-session-body{overflow:auto;overscroll-behavior:contain;display:grid;gap:14px;align-content:start;padding:16px 20px}
+.olda-session-foot{display:flex;gap:10px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#161b12}
+.olda-session-foot .button{min-height:54px;border-radius:16px;font-size:15px}
+.olda-session-foot .button.primary{flex:1}
+.olda-session-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between}
+.olda-seg{display:inline-grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:#10150d;border:1px solid var(--line)}
+.olda-seg button{min-height:42px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-weight:750;cursor:pointer}
+.olda-seg button[aria-pressed="true"]{background:var(--lime);color:#1c2510}
+.olda-date{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.olda-template{display:grid;gap:3px;width:100%;padding:14px 16px;border-radius:18px;border:1px dashed var(--lime);background:rgba(215,248,120,.06);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.olda-template b{color:var(--lime);font-size:16px}
+.olda-template small{color:var(--muted);font-size:13px}
+.olda-ex-list{display:grid;gap:10px}
+.olda-ex-list:empty{display:none}
+.olda-ex{display:grid;gap:8px;padding:12px 14px 10px;border-radius:18px;background:#1c2417;border:1px solid #2f3a27}
+.olda-ex-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.olda-ex-name{min-height:40px;padding:0 2px;border:0;border-bottom:1px solid var(--line-strong);border-radius:0;background:transparent;color:var(--ink);font:inherit;font-weight:750;font-size:16px}
+.olda-x{width:36px;height:36px;border-radius:11px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.olda-ex-prev{font-size:12.5px;color:var(--muted)}
+.olda-ex-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px}
+.olda-step{display:inline-grid;grid-template-columns:38px 54px 38px;align-items:center}
+.olda-step button{height:44px;border:1px solid var(--line-strong);background:var(--deep);color:var(--ink);font:inherit;font-size:20px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.olda-step button:first-child{border-radius:12px 0 0 12px}
+.olda-step button:nth-of-type(2){border-radius:0 12px 12px 0}
+.olda-step button:active{background:#25311d}
+.olda-step input{width:54px;height:44px;padding:0;border:1px solid var(--line-strong);border-left:0;border-right:0;border-radius:0;background:#10150d;color:var(--ink);text-align:center;font-weight:800;font-size:16px}
+.olda-step small{grid-column:1/-1;text-align:center;font-size:11px;color:var(--muted);margin-top:2px}
+.olda-times{display:grid;place-items:center;height:44px;color:var(--muted)}
+.olda-ex .olda-link{justify-self:start;padding:2px 0;font-size:12.5px}
+.olda-add-ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.olda-add-ex .button{min-height:44px;border-radius:12px}
+.olda-quick{display:flex;flex-wrap:wrap;gap:6px}
+.olda-quick .olda-chip-btn{min-height:36px;font-weight:600;font-size:13px}
+.olda-energy{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0;padding:0;border:0}
+.olda-energy legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--muted)}
+.olda-energy button{display:grid;justify-items:center;gap:3px;padding:9px 2px;border-radius:12px;border:1px solid var(--line);background:var(--deep);color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.olda-energy b{font-size:8px;letter-spacing:1px;color:var(--lime)}
+.olda-energy button[aria-pressed="true"]{border-color:var(--lime);background:rgba(215,248,120,.12);color:var(--ink)}
+.olda-note-field{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+#olda-note-text{width:100%;resize:vertical}
+
+@media(max-width:900px){#main-nav{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:760px){
+  .olda-hero{grid-template-columns:1fr;padding:22px 20px;border-radius:24px}
+  .olda-hero:before{font-size:200px;top:-44px}
+  .olda-hero-week{padding:12px}
+  .olda-ring{width:92px;height:92px}
+  .olda-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .olda-session-dialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0}
+  .olda-session-form{height:100dvh;max-height:100dvh}
+  .olda-session-head,.olda-session-body{padding-left:14px;padding-right:14px}
+  .olda-session-foot{padding-left:14px;padding-right:14px}
+  .olda-ex{padding:10px}
+  .olda-ex-row{gap:4px;flex-wrap:nowrap}
+  .olda-step{grid-template-columns:28px 38px 28px}
+  .olda-step input{width:38px;font-size:15px}
+  .olda-ex-row .olda-x{width:26px;height:44px;flex:none}
+  .olda-times{display:none}
+  .olda-week-line{grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:10px 8px}
+  .olda-tally-row{grid-template-columns:1fr}
+  .olda-week-strip{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){.olda-session-dialog[open]{animation:none}.olda-chip-btn,.olda-ring-seg{transition:none}}
+.olda-next-week{justify-self:start;min-height:46px;border-radius:14px}
+
+/* Spolu (2026-12): agenda na středu, rychlé požadavky, questy, digitální věci a náš rok. */
+.olda-agenda{border-color:rgba(215,248,120,.38)}
+.olda-quests{list-style:none;margin:0 0 4px;padding:0;display:grid}
+.olda-quest{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.olda-quest:first-child{border-top:0}
+.olda-check{display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:10px;border:1.5px solid var(--line-strong);background:transparent;color:var(--gold);font-size:15px;line-height:1;cursor:pointer}
+button.olda-check:hover{border-color:var(--lime)}
+.olda-check.is-done{border-color:var(--gold);background:rgba(255,209,102,.12)}
+.olda-check.is-week{border:0;color:var(--muted)}
+.olda-check .icon,.olda-pin .icon{width:18px;height:18px}
+.olda-quest-text{display:grid;gap:5px;min-width:0}
+.olda-quest-text>span{font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.olda-quest-text>small{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.olda-quest-text>small.olda-quest-note{display:block;color:var(--muted);font-size:12.5px;font-style:italic}
+.olda-quest.is-done .olda-quest-text>span{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line-strong)}
+.olda-quest.is-week{grid-template-columns:auto minmax(0,1fr)}
+.olda-owner{font-size:12px;font-weight:750;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.olda-owner.is-olda{background:rgba(215,248,120,.14);color:var(--lime)}
+.olda-owner.is-michal{background:rgba(143,211,255,.14);color:var(--cardio)}
+.olda-owner.is-spolu{background:rgba(255,209,102,.14);color:var(--gold)}
+.olda-due{font-size:12px;color:var(--muted);white-space:nowrap}
+.olda-due.is-late{color:var(--no)}
+.olda-pin{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:11px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.olda-pin[aria-pressed="true"]{border-color:var(--lime);color:var(--lime);background:rgba(215,248,120,.08)}
+.olda-walk-start{width:100%;min-height:50px;border-radius:16px;margin-top:10px}
+.olda-agenda-line{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;border-radius:16px;background:rgba(215,248,120,.08);border:1px solid rgba(215,248,120,.25);color:var(--ink);text-decoration:none;font-weight:700}
+.olda-agenda-line>span:nth-child(2){flex:1}
+.olda-agenda-line .icon{color:var(--lime)}
+.olda-requests{margin:0 0 16px}
+.olda-requests>.eyebrow{margin-bottom:8px}
+.olda-req-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.olda-req{display:grid;justify-items:center;align-content:center;gap:8px;min-height:92px;padding:14px 8px;border-radius:18px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:13.5px;line-height:1.25;text-align:center;cursor:pointer}
+.olda-req:hover{border-color:var(--lime)}
+.olda-req .icon{width:24px;height:24px;color:var(--lime)}
+.olda-form{display:grid;gap:12px}
+.olda-form input:not([type=radio]):not([type=checkbox]),.olda-form select,.olda-form textarea{width:100%;min-height:44px;border-radius:12px;padding:8px 12px;background:#10150d;border:1px solid var(--line-strong);color:var(--ink);font:inherit;font-size:15px}
+.olda-form textarea{resize:vertical}
+.olda-sheet .olda-form{margin:12px 0}
+.olda-quest-add{margin-bottom:12px}
+.olda-quest-opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.olda-quest-opts select{width:auto;flex:1 1 130px}
+.olda-radios{grid-template-columns:repeat(3,auto)}
+.olda-radios label{position:relative;display:grid}
+.olda-radios input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.olda-radios span{display:grid;place-items:center;min-height:38px;padding:0 12px;border-radius:10px;color:var(--muted);font-weight:750;font-size:14px}
+.olda-radios input:checked+span{background:var(--lime);color:#1c2510}
+.olda-radios input:focus-visible+span{outline:2px solid var(--lime);outline-offset:2px}
+.olda-inline-check{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2)}
+.olda-inline-check input{width:18px;height:18px;accent-color:var(--lime)}
+.olda-quest-card>.eyebrow{margin:8px 0 2px}
+.olda-sheet-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.olda-sheet-row>.olda-sheet-button{margin:0}
+.olda-log{list-style:none;margin:0 0 6px;padding:0;display:grid}
+.olda-log li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.olda-log li:first-child{border-top:0}
+.olda-log li>span:not(.olda-tag):not(.olda-when){flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.olda-log .olda-x{width:30px;height:30px;font-size:16px;margin-left:auto}
+.olda-digital .olda-list{margin-bottom:12px}
+.olda-digital>.eyebrow{margin:4px 0 2px}
+.olda-wish{margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.5;white-space:pre-line;color:var(--ink);overflow-wrap:anywhere}
+.olda-year-lead,.olda-greeting{border-color:rgba(255,209,102,.4)}
+.olda-year-lead h2{font-size:20px;margin-bottom:12px}
+.olda-year-lead .button,.olda-greeting .button{min-height:48px;border-radius:14px}
+.olda-year h3{font-size:15px;margin:18px 0 6px}
+.olda-year .olda-tiles{margin:14px 0}
+.olda-year-list{list-style:none;margin:0;padding:0;display:grid}
+.olda-year-list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.olda-year-list b{color:var(--lime);white-space:nowrap}
+.olda-walk-progress{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.olda-walk-progress i{width:22px;height:4px;border-radius:2px;background:var(--line-strong)}
+.olda-walk-progress i.is-done{background:var(--lime)}
+.olda-walk-progress i.is-now{background:var(--gold)}
+.olda-walk-body{padding-top:24px;padding-bottom:24px}
+.olda-walk-title{font-size:26px;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere}
+.olda-walk-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.olda-walk-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.olda-walk-choices .button{min-height:50px}
+.olda-walk-choices .button.primary{grid-column:1/-1}
+.olda-walk-choices .olda-link{grid-column:1/-1;justify-self:center;padding:6px 12px}
+@media(max-width:560px){
+  .olda-req-grid{gap:6px}
+  .olda-req{min-height:84px;padding:12px 4px;font-size:12.5px}
+  .olda-quest{gap:8px}
+  .olda-pin{width:32px;height:32px}
+  .olda-quest .olda-x{width:30px;height:30px}
+  .olda-walk-title{font-size:23px}
+}
+@media(min-width:1100px){.olda-columns>.olda-agenda,.olda-columns>.olda-requests{grid-column:1/-1}.olda-columns>.olda-requests{margin:0}}
+
+/* Odškrtni týden (2026-12): Olda odškrtá pondělí a pátek, Michal středu. Navíc kardio a návyky jedním klepnutím. */
+.olda-ping{border-color:rgba(215,248,120,.38);margin-bottom:16px}
+.olda-ping.is-met,.olda-week-quest.is-met{border-color:rgba(255,209,102,.5)}
+.olda-ping .olda-card-head{align-items:center}
+.olda-ping h2{font-size:24px;letter-spacing:-.02em}
+.olda-quest-bar{position:relative;width:120px;height:10px;border-radius:99px;background:var(--deep);border:1px solid var(--line-strong);overflow:hidden;flex:none}
+.olda-quest-bar span{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--lime);transition:width .3s ease}
+.is-met .olda-quest-bar span{background:var(--gold)}
+.olda-week-quest .olda-quest-bar{width:100%;margin:2px 0 10px}
+.olda-seg{display:inline-flex;gap:2px;padding:3px;margin-bottom:12px;border-radius:12px;background:var(--deep);border:1px solid var(--line-strong)}
+.olda-seg button{min-height:34px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.olda-seg button[aria-pressed="true"]{background:var(--raised);color:var(--ink)}
+.olda-plan-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px;margin-bottom:14px}
+.olda-plan-tile{display:grid;align-content:start;gap:6px;min-height:118px;padding:11px 10px;border-radius:18px;border:1px solid var(--line-strong);background:var(--deep)}
+.olda-plan-day{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.olda-plan-day b{font-size:15px}
+.olda-plan-day i{font-style:normal;font-size:12px;font-weight:800;color:var(--gold)}
+.olda-plan-tile>small{font-size:12px;color:var(--muted);line-height:1.25}
+.olda-plan-state{display:flex;align-items:center;gap:5px;font-size:13.5px;font-weight:750}
+.olda-plan-state .icon{width:17px;height:17px;flex:none}
+.olda-plan-tile .olda-link{justify-self:start;padding:2px 0;font-size:12.5px}
+.olda-plan-tile.is-done{border-color:rgba(215,248,120,.5);background:rgba(215,248,120,.1)}
+.olda-plan-tile.is-done .olda-plan-state{color:var(--lime)}
+.olda-plan-tile.is-done.is-joint{border-color:rgba(255,209,102,.5);background:rgba(255,209,102,.1)}
+.olda-plan-tile.is-done.is-joint .olda-plan-state{color:var(--gold)}
+.olda-plan-tile.is-missed .olda-plan-state{color:var(--ink-2)}
+.olda-plan-tile.is-ahead,.olda-plan-tile.is-wait{border-style:dashed}
+.olda-plan-tile.is-ahead .olda-plan-state,.olda-plan-tile.is-wait .olda-plan-state{color:var(--muted);font-weight:600}
+.olda-tick{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 8px;border:0;border-radius:13px;background:var(--lime);color:#1c2510;font:inherit;font-size:14px;font-weight:850;cursor:pointer;transition:transform .12s}
+.olda-tick:active{transform:scale(.97)}
+.olda-tick .icon{width:17px;height:17px}
+.olda-plan-tile .olda-tick-no{justify-self:center;color:var(--muted)}
+.olda-ping-more{padding-top:12px;border-top:1px solid var(--line)}
+.olda-ping-more>.olda-ping-label{margin:0 0 8px}
+.olda-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:12px}
+.olda-day-chip{display:grid;gap:1px;justify-items:center;min-height:46px;padding:5px 2px;border-radius:12px;border:1px solid var(--line-strong);background:var(--deep);color:var(--ink);font:inherit;cursor:pointer}
+.olda-day-chip b{font-size:13.5px}
+.olda-day-chip small{font-size:11px;color:var(--muted)}
+.olda-day-chip[aria-pressed="true"]{background:var(--lime);border-color:var(--lime);color:#1c2510}
+.olda-day-chip[aria-pressed="true"] small{color:#33421d}
+.olda-day-chip:disabled{opacity:.35;cursor:default}
+.olda-ping-row{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:10px}
+.olda-ping-label{font-size:13px;color:var(--muted);font-weight:650}
+.olda-ping-chips{display:flex;flex-wrap:wrap;gap:6px}
+.olda-ping .olda-hint{margin:4px 0 0}
+/* Termín setkání pod odpočtem. */
+.olda-meet-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:2px 0 10px;font-size:14px;color:var(--ink-2)}
+.olda-meet-row .icon{width:18px;height:18px;color:var(--gold)}
+.olda-meet-row span{font-weight:700}
+/* Michalův přehled: co si Olda odškrtl sám. */
+.olda-feed{margin-bottom:16px;border-color:rgba(255,209,102,.35)}
+.olda-feed-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.olda-feed-list li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 6px;border-radius:12px}
+.olda-feed-list li .icon{width:18px;height:18px;color:var(--lime)}
+.olda-feed-list li span{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.olda-feed-list li small{color:var(--muted);font-size:12.5px}
+.olda-feed-list li.is-new{background:rgba(255,209,102,.08)}
+.olda-feed-list li.is-new .olda-feed-at{color:var(--gold);font-weight:750}
+@media(max-width:560px){
+  .olda-ping-row{grid-template-columns:1fr;gap:6px}
+  .olda-ping .olda-quest-bar{width:84px}
+  .olda-plan-row{gap:6px}
+  .olda-plan-tile{padding:10px 8px;min-height:112px}
+  .olda-plan-day b{font-size:14px}
+  .olda-tick{font-size:13px;padding:0 4px}
+}
+@media(min-width:1100px){.olda-columns>.olda-week-quest{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.olda-quest-bar span,.olda-tick{transition:none}}
+
+/* Malý odkaz na Atlas mobility v zápisu tréninku. */
+.olda-mini-link{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.olda-mini-link a{color:var(--lime);font-weight:650;text-decoration:none}
+
+/* Středověk (2026-12): volitelný vzhled na zařízení (Více → Vzhled). Barvy přepočítá realm.mjs z běžné palety;
+   tady jsou jen písmo, rámy a ozdoby. Každé pravidlo začíná body.skin-medieval, aby ho přepočet vynechal.
+   Vlastní kresby, nic převzatého z existujících her. */
+html:has(body.skin-medieval){background:#0f0b07}
+body.skin-medieval{--serif:"Palatino Linotype","Book Antiqua",Palatino,"Iowan Old Style",Georgia,serif;background:radial-gradient(120% 70% at 50% -10%,#3a2a1a 0%,#17110b 55%,#0f0b07 100%) fixed}
+body.skin-medieval :is(h1,h2,h3,.olda-hero-title span,.olda-hero-title strong,.olda-wish,.olda-ring b,.olda-plan-day b,.olda-hello h1){font-family:var(--serif);letter-spacing:0}
+body.skin-medieval .eyebrow{font-family:var(--serif);letter-spacing:.16em}
+body.skin-medieval .olda-hero{background:linear-gradient(180deg,#2e2216,#1c150d);border-color:#6b5230;box-shadow:inset 0 0 0 5px #1c150d,inset 0 0 0 6px rgba(232,190,104,.3),0 18px 40px rgba(0,0,0,.35)}
+body.skin-medieval .olda-hero:before{content:'';right:-8px;top:auto;bottom:-4px;width:min(58%,400px);aspect-ratio:200/124;font-size:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 124'%3E%3Cg fill='%23e8be68' fill-opacity='.09'%3E%3Cpath fill-rule='evenodd' d='M0 124v-10h20V34h6v-8h6v8h6v-8h6v8h6v-8h6v8h4v30h6v-8h8v8h8v-8h8v8h4v-8h8v8h8v-8h8v8h6V24h6v-8h6v8h6v-8h6v8h6v-8h6v8h4v90h20v10zM88 124V100a12 12 0 0 1 24 0v24zM36 50h8v12h-8zM156 40h8v12h-8z'/%3E%3Cpath d='M160 16V2l16 5-16 5'/%3E%3C/g%3E%3C/svg%3E") no-repeat center bottom/contain}
+body.skin-medieval .olda-hero-title strong{font-weight:700;letter-spacing:-.01em;text-shadow:0 2px 0 #4a3212,0 0 34px rgba(232,190,104,.22)}
+body.skin-medieval .olda-roman{display:block;margin:8px 0 0 2px;font-family:var(--serif);font-size:15px;font-weight:700;letter-spacing:.32em;color:#b9a27c}
+body.skin-medieval :is(.olda-card,.olda-ask){border-color:rgba(232,190,104,.2);box-shadow:inset 0 0 0 1px rgba(232,190,104,.06)}
+body.skin-medieval :is(.button.primary,.olda-tick,.olda-cta){background:linear-gradient(180deg,#f0cf85,#d39b3c);border-color:#a8772c;color:#2a1a08;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.22)}
+body.skin-medieval #main-nav{border-top:1px solid rgba(232,190,104,.28)}
+body.skin-medieval #main-nav .nav-item.active{text-shadow:0 0 12px rgba(232,190,104,.45)}
+body.skin-medieval .sidebar{border-right:1px solid rgba(232,190,104,.16)}
+/* Říše: éra, cesta k Divu světa a suroviny. */
+body.skin-medieval .olda-realm{display:grid;gap:12px;margin:0 0 16px;padding:16px 18px;border-radius:20px;border:1px solid rgba(232,190,104,.3);background:linear-gradient(180deg,rgba(232,190,104,.08),rgba(0,0,0,.18))}
+body.skin-medieval .olda-era{display:flex;align-items:center;gap:14px}
+body.skin-medieval .olda-era-badge{display:grid;place-items:center;flex:none;width:44px;height:52px;padding-bottom:8px;clip-path:polygon(0 0,100% 0,100% 74%,50% 100%,0 74%);background:linear-gradient(180deg,#b8402f,#7a2116);color:#f6e3b4;font-family:var(--serif);font-weight:700;font-size:18px;letter-spacing:.04em}
+body.skin-medieval .olda-era-text b{display:block;font-family:var(--serif);font-size:20px;line-height:1.2}
+body.skin-medieval .olda-era-text small{display:block;color:#b9a27c;font-size:13px;margin-top:2px}
+body.skin-medieval .olda-era-bar{height:8px;border-radius:99px;background:rgba(0,0,0,.4);border:1px solid rgba(232,190,104,.25);overflow:hidden}
+body.skin-medieval .olda-era-bar span{display:block;height:100%;background:linear-gradient(90deg,#a8722a,#f0cf85)}
+body.skin-medieval .olda-res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+body.skin-medieval .olda-res>div{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(232,190,104,.15)}
+body.skin-medieval .olda-res svg{width:22px;height:22px;flex:none;color:#e8be68;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.skin-medieval .olda-res span{min-width:0}
+body.skin-medieval .olda-res b{display:block;font-family:var(--serif);font-size:18px;line-height:1.1}
+body.skin-medieval .olda-res small{display:block;font-size:11.5px;line-height:1.25;color:#b9a27c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.skin-medieval .olda-res small+small{font-size:10.5px;color:#8f7d61}
+body.skin-medieval .olda-idle{display:flex;gap:8px;align-items:center;margin:0 0 12px;padding:9px 12px;border-radius:12px;background:rgba(184,64,47,.14);border:1px solid rgba(184,64,47,.45);font-size:13.5px;color:#f1cdb8}
+body.skin-medieval .olda-idle b{font-family:var(--serif)}
+@media(max-width:560px){
+  body.skin-medieval .olda-res{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.skin-medieval .olda-hero:before{width:78%}
+}

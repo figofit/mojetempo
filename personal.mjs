@@ -2,8 +2,10 @@
 import {normalizeTrainingHistory} from './history-model.mjs';
 import {programSettings} from './program.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const PERSONAL_DEFAULTS=Object.freeze({customHabits:[],personalFields:[],personalPlan:{title:'',focus:'',notes:'',exercises:[]},personalProfile:null,trainingRoutine:[],trainingSkips:[],jointTrainingAnchor:null,weeklyCardio:null,trainingHistory:null,trainingProgram:null});
+export const PERSONAL_DEFAULTS=Object.freeze({customHabits:[],personalFields:[],personalPlan:{title:'',focus:'',notes:'',exercises:[]},personalProfile:null,trainingRoutine:[],trainingSkips:[],jointTrainingAnchor:null,weeklyCardio:null,trainingHistory:null,trainingProgram:null,weekReports:[],weekGoal:null,coachNote:null,quests:[],workLog:[],collabLinks:[],greeting:null});
 const text=(value,max)=>typeof value==='string'&&value.length<=max;
+export const COLLAB_AREAS=Object.freeze(['trenink','web','site','google','prezentace','jine']);
+export const COLLAB_OWNERS=Object.freeze(['olda','michal','spolu']);
 export function personalSettings(input={}) {
   const output={};
   const habits=input.customHabits??[];
@@ -45,13 +47,54 @@ export function personalSettings(input={}) {
   const routineIds=new Set(),routineDays=new Set();
   output.trainingRoutine=routine.map(slot=>{
     if(!slot||!routineId(slot.id)||routineIds.has(slot.id)||routineDays.has(slot.weekday)||!Number.isInteger(slot.weekday)||slot.weekday<0||slot.weekday>6||!text(slot.label,80)||!slot.label.trim()||typeof slot.together!=='boolean'||!validDate(slot.since))throw new Error('Tréninkový rytmus potřebuje jedinečný den, název a datum začátku.');
-    routineIds.add(slot.id);routineDays.add(slot.weekday);return {id:slot.id,weekday:slot.weekday,label:slot.label.trim(),together:slot.together,since:slot.since};
+    // Optional clock time of the slot, for example the joint session at 08:00.
+    if(slot.time!==undefined&&slot.time!==''&&!(typeof slot.time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(slot.time)))throw new Error('Čas tréninku zadej jako HH:MM.');
+    routineIds.add(slot.id);routineDays.add(slot.weekday);return {id:slot.id,weekday:slot.weekday,label:slot.label.trim(),together:slot.together,since:slot.since,...(slot.time?{time:slot.time}:{})};
   });
   const skipIds=new Set();
   output.trainingSkips=skips.map(skip=>{
     if(!skip||!routineId(skip.slotId)||!validDate(skip.date)||skip.id!==`${skip.date}:${skip.slotId}`||skipIds.has(skip.id))throw new Error('Neplatné vynechání tréninku.');
     skipIds.add(skip.id);return {id:skip.id,date:skip.date,slotId:skip.slotId};
   });
+  // What Olda told Michal about a whole week. Counts are his own words, never dated records.
+  const monday=value=>validDate(value)&&new Date(value+'T12:00:00Z').getUTCDay()===1;
+  const reports=input.weekReports??[];
+  if(!Array.isArray(reports)||reports.length>600)throw new Error('Neplatné týdenní odpovědi.');
+  const reportIds=new Set(),count=value=>value===null||Number.isInteger(value)&&value>=0&&value<=14;
+  output.weekReports=reports.map(r=>{
+    if(!r||!monday(r.week)||r.id!==`week-${r.week}`||reportIds.has(r.id)||!count(r.solo??null)||!count(r.cardio??null)||typeof(r.approx??false)!=='boolean'||!['','sick','rest'].includes(r.status??'')||!text(r.said??'',500))throw new Error('Týdenní odpověď potřebuje pondělí týdne a počty 0 až 14.');
+    reportIds.add(r.id);return {id:r.id,week:r.week,solo:r.solo??null,cardio:r.cardio??null,approx:r.approx??false,status:r.status??'',said:r.said??''};
+  }).sort((a,b)=>a.week.localeCompare(b.week));
+  const goal=input.weekGoal??null;
+  if(goal!==null&&(!goal||!monday(goal.since)||!Number.isInteger(goal.target)||goal.target<1||goal.target>14))throw new Error('Týdenní cíl potřebuje pondělí začátku a 1 až 14 tréninků.');
+  output.weekGoal=goal?{since:goal.since,target:goal.target}:null;
+  const note=input.coachNote??null;
+  if(note!==null&&(!note||!text(note.text,500)||!note.text.trim()||!validDate(note.date)))throw new Error('Vzkaz může mít nejvýše 500 znaků.');
+  output.coachNote=note?{text:note.text.trim(),date:note.date}:null;
+  // Olda and Michal's shared things: quests, the care log of Olda's digital things, links and a seasonal wish.
+  const id=(value,prefix)=>typeof value==='string'&&new RegExp('^'+prefix+'-[a-z0-9-]{1,60}$').test(value);
+  const unique=(list,max,label)=>{if(!Array.isArray(list)||list.length>max)throw new Error(label);const seen=new Set();return item=>{if(seen.has(item.id))throw new Error(label);seen.add(item.id);};};
+  const quests=input.quests??[],seenQuest=unique(quests,500,'Neplatné questy.');
+  output.quests=quests.map(q=>{
+    const status=q?.status??'open';
+    if(!q||!id(q.id,'quest')||!text(q.title,140)||!q.title.trim()||!COLLAB_OWNERS.includes(q.owner)||!COLLAB_AREAS.includes(q.area??'jine')||!['','away','idea','deck'].includes(q.kind??'')||!['open','done','dropped'].includes(status)||typeof(q.agenda??false)!=='boolean'||!(q.due==null||validDate(q.due))||!text(q.note??'',500)||!validDate(q.createdAt)||!(q.doneAt==null||validDate(q.doneAt)))throw new Error('Quest potřebuje název do 140 znaků, kdo ho má na starosti a platná data.');
+    seenQuest(q);
+    return {id:q.id,title:q.title.trim(),owner:q.owner,area:q.area??'jine',kind:q.kind??'',status,agenda:status==='open'&&(q.agenda??false),due:q.due??null,note:(q.note??'').trim(),createdAt:q.createdAt,doneAt:status==='open'?null:q.doneAt??null};
+  });
+  const log=input.workLog??[],seenLog=unique(log,2000,'Neplatný deník údržby.');
+  output.workLog=log.map(item=>{
+    if(!item||!id(item.id,'log')||!validDate(item.date)||!COLLAB_AREAS.includes(item.area)||!text(item.text,200)||!item.text.trim())throw new Error('Záznam údržby potřebuje datum, oblast a text do 200 znaků.');
+    seenLog(item);return {id:item.id,date:item.date,area:item.area,text:item.text.trim()};
+  }).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const https=value=>{if(typeof value!=='string'||value.length>300||/[\s<>"']/.test(value))return false;try{return new URL(value).protocol==='https:';}catch{return false;}};
+  const links=input.collabLinks??[],seenLink=unique(links,12,'Odkazů může být nejvýše 12.');
+  output.collabLinks=links.map(link=>{
+    if(!link||!id(link.id,'link')||!text(link.label,60)||!link.label.trim()||!COLLAB_AREAS.includes(link.area)||!((link.url??'')===''||https(link.url))||!text(link.note??'',140))throw new Error('Odkaz potřebuje název do 60 znaků a adresu začínající https://.');
+    seenLink(link);return {id:link.id,label:link.label.trim(),area:link.area,url:link.url??'',note:(link.note??'').trim()};
+  });
+  const greeting=input.greeting??null;
+  if(greeting!==null&&(!greeting||!text(greeting.text,1500)||!greeting.text.trim()||!validDate(greeting.from)||!validDate(greeting.until)||greeting.until<greeting.from))throw new Error('Přání potřebuje text do 1500 znaků a období, kdy se ukáže.');
+  output.greeting=greeting?{text:greeting.text.trim(),from:greeting.from,until:greeting.until}:null;
   return output;
 }
 export function personalEntry(input,errors) {
@@ -65,6 +108,8 @@ export function personalEntry(input,errors) {
     });
   }
   for(const field of ['together','durationUnknown'])if(input[field]!==undefined){if(typeof input[field]!=='boolean')errors.push('Neplatný příznak zápisu.');else out[field]=input[field];}
+  // Who made a one-tap record in a shared diary: the diary's owner or the linked coach.
+  if(input.by!==undefined){if(!['owner','coach'].includes(input.by))errors.push('Neplatný autor zápisu.');else out.by=input.by;}
   if(input.energy===null)out.energy=null;
   else if(input.energy!==undefined){if(!Number.isInteger(Number(input.energy))||Number(input.energy)<1||Number(input.energy)>5)errors.push('Energie musí být 1 až 5.');else out.energy=Number(input.energy);}
   if(input.values!==undefined) {
