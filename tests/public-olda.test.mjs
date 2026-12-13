@@ -5,7 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {testDatabase} from './test-db.mjs';
+import {testDatabase,fixtureSetupLink} from './test-db.mjs';
 import {emptyDiary} from '../sync-rules.mjs';
 import {validateEntry} from '../domain.mjs';
 const directory=await mkdtemp(join(tmpdir(),'public-olda-test-'));
@@ -19,8 +19,9 @@ test('only the original deployment publishes its linked diary and referenced pho
  const request=(worker,path,{method='GET',data,headers={}}={})=>worker.fetch(new Request('https://diary.test'+path,{method,headers:{...headers,...(method!=='GET'?{Origin:'https://diary.test','Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})}),env);
  try{
   const users=[];
+  await request(privateWorker,'/api/session');
   for(const login of ['owner@example.test','coach@example.test','other@example.test']){
-   const response=await request(privateWorker,'/api/register',{method:'POST',data:{login,password:'Only-isolated-fixture-2026!'}});assert.equal(response.status,201);const {user}=await response.json();users.push({...user,cookie:response.headers.get('Set-Cookie').split(';')[0]});
+   const response=await request(privateWorker,'/api/account-setup/complete',{method:'POST',data:{token:fixtureSetupLink(sqlite,login),password:'Only-isolated-fixture-2026!'}});assert.equal(response.status,201);const {user}=await response.json();users.push({...user,cookie:response.headers.get('Set-Cookie').split(';')[0]});
   }
   const [owner,coach,other]=users;
   await db.prepare('INSERT INTO diary_links VALUES(?,?,?,?)').bind('olda',owner.id,coach.id,Date.now()).run();

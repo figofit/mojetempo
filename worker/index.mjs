@@ -1,4 +1,6 @@
 import schema from '../migrations/0001_accounts.sql';
+import setupSchema from '../migrations/0002_account_setup.sql';
+import setupGuard from '../migrations/0003_guard_account_creation.sql';
 import {recoveryPage} from './recovery.mjs';
 import { DEFAULT_SETTINGS, MODULES, validateEntry, strengthTargets, librarySettings } from '../domain.mjs';
 import { emptyDiary } from '../sync-rules.mjs';
@@ -9,6 +11,7 @@ import { accountRole, publicAccount, accountOverview } from './admin.mjs';
 import { invitationFor, publicInvitation, applyInvitation } from './invitations.mjs';
 import {personalSettings} from '../personal.mjs';
 import {diaryAccess,availableDiaries} from './diary-access.mjs';
+import {registrationSettings,changeRegistration,publicRegistration,verifyRegistrationChallenge,issueSetupLink,setupLink,setupLinkInvalid,activateSetupLink} from './account-setup.mjs';
 
 const enc=new TextEncoder();
 const COOKIE='__Host-tempo-session', LOCAL_COOKIE='tempo-local-session';
@@ -33,7 +36,10 @@ function json(data,status=200,extra={}) {
   return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin',...extra}});
 }
 async function initialize(db) {
-  if(!initialized.has(db)) initialized.set(db,db.batch(schema.split(';').map(sql=>sql.trim()).filter(Boolean).map(sql=>db.prepare(sql))).catch(error=>{initialized.delete(db);throw error;}));
+  if(!initialized.has(db)) {
+    const tables=(schema+'\n'+setupSchema).split(';').map(sql=>sql.trim()).filter(Boolean);
+    initialized.set(db,db.batch([...tables,setupGuard].map(sql=>db.prepare(sql))).catch(error=>{initialized.delete(db);throw error;}));
+  }
   await initialized.get(db);
 }
 async function body(request,limit=8192) {
@@ -49,11 +55,14 @@ async function readLimited(request,limit) {
   finally{reader.releaseLock();}
   const output=new Uint8Array(size);let offset=0;for(const chunk of chunks){output.set(chunk,offset);offset+=chunk.length;}return output;
 }
-function credentials(data) {
-  const login=String(data.login||'').trim().toLowerCase();
+function loginAddress(value) {
+  const login=typeof value==='string'?value.trim().toLowerCase():'';
   if(!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,30}$/.test(login)||login.length>254)fail(400,'Zadej platný e-mail.');
-  if(typeof data.password!=='string'||data.password.length<12||data.password.length>128)fail(400,'Heslo musí mít 12 až 128 znaků.');
-  return {login,password:data.password};
+  return login;
+}
+function validPassword(value) {
+  if(typeof value!=='string'||value.length<12||value.length>128)fail(400,'Heslo musí mít 12 až 128 znaků.');
+  return value;
 }
 async function rate(db,request,kind,subject='',limit=12) {
   const window=Math.floor(Date.now()/900000);
@@ -70,13 +79,17 @@ async function session(db,request) {
   if(!token||!/^[a-f0-9]{64}$/.test(token))return null;
   return db.prepare('SELECT accounts.id,accounts.login FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE token_hash=? AND expires_at>?').bind(await digest(token),Date.now()).first();
 }
+async function newSession(db,request,account) {
+  const token=random(), now=Date.now();
+  return {cookie:cookie(request,token),statements:[
+    db.prepare('DELETE FROM sessions WHERE expires_at<=?').bind(now),
+    db.prepare('INSERT INTO sessions(token_hash,account_id,expires_at) SELECT ?,id,? FROM accounts WHERE id=?').bind(await digest(token),now+TTL,account.id),
+  ]};
+}
 async function createSession(db,request,account) {
-  const token=random();
-  await db.batch([
-    db.prepare('DELETE FROM sessions WHERE expires_at<=?').bind(Date.now()),
-    db.prepare('INSERT INTO sessions(token_hash,account_id,expires_at) VALUES(?,?,?)').bind(await digest(token),account.id,Date.now()+TTL),
-  ]);
-  return cookie(request,token);
+  const pending=await newSession(db,request,account);
+  await db.batch(pending.statements);
+  return pending.cookie;
 }
 function validateState(input) {
   if(!input||input.version!==1||!Array.isArray(input.entries)||input.entries.length>10000||!input.settings)fail(400,'Neplatný formát deníku.');
@@ -140,19 +153,32 @@ async function api(request,env) {
     const {invitation,claim}=await invitationFor(code,{db,digest,fail,secret:env.ITFIT_HANDOFF_SECRET});
     return json(publicInvitation(invitation,claim,await session(db,request)));
   }
-  if(['/api/register','/api/login','/api/recover'].includes(path)&&method==='POST') {
-    const data=await body(request);const {login,password}=credentials(data);
-    await rate(db,request,path,login,path==='/api/register'?4:12);
-    if(path==='/api/register') {
-      const recoveryCode=random(),salt=random(),account={id:crypto.randomUUID(),login};
-      if(await db.prepare('SELECT id FROM accounts WHERE login=?').bind(login).first())fail(409,'Účet nelze vytvořit. Pokud už existuje, přihlas se nebo použij obnovovací klíč.');
-      const hash=await passwordHash(password,salt);
-      try {await db.batch([
-        db.prepare('INSERT INTO accounts(id,login,password_hash,salt,recovery_hash,created_at) VALUES(?,?,?,?,?,?)').bind(account.id,login,hash,salt,await digest(recoveryCode),Date.now()),
-        db.prepare('INSERT INTO diaries(account_id,state,updated_at) VALUES(?,?,?)').bind(account.id,JSON.stringify(emptyDiary()),Date.now()),
-      ]);}catch(error){if(String(error).includes('UNIQUE'))fail(409,'Účet už existuje.');throw error;}
-      return json({user:publicAccount(account,env),recoveryCode},201,{'Set-Cookie':await createSession(db,request,account)});
-    }
+  if(path==='/api/registration'&&method==='GET')return json(await publicRegistration(db,env));
+  if(path==='/api/register'&&method==='POST') {
+    const config=await publicRegistration(db,env);
+    if(config.mode!=='public')fail(403,'Registrace je zatím na pozvánku.');
+    if(!config.siteKey)fail(503,'Registrace je teď nedostupná. Zkus to za chvíli.');
+    const data=await body(request),login=loginAddress(data.login);
+    await verifyRegistrationChallenge(request,env,data['cf-turnstile-response'],fail);
+    await rate(db,request,path,login,4);
+    await issueSetupLink(db,env,login,'public',{random,digest,fail});
+    return json({message:'Pokud je možné pro tento e-mail vytvořit účet, za chvíli ti přijde odkaz. Zkontroluj i spam.'},202);
+  }
+  if(path==='/api/account-setup/complete'&&method==='POST') {
+    const data=await body(request),password=validPassword(data.password);
+    if(typeof data.token!=='string'||!/^[a-f0-9]{64}$/.test(data.token))fail(400,setupLinkInvalid);
+    await rate(db,request,path,'',20);
+    const linkHash=await digest(data.token),link=await setupLink(db,linkHash);
+    if(!link)fail(400,setupLinkInvalid);
+    const account={id:crypto.randomUUID(),login:link.login},salt=random(),recoveryCode=random();
+    const contents={salt,passwordHash:await passwordHash(password,salt),recoveryHash:await digest(recoveryCode)};
+    const pending=await newSession(db,request,account);
+    await activateSetupLink(db,account,linkHash,contents,JSON.stringify(emptyDiary()),pending.statements,fail);
+    return json({user:publicAccount(account,env),recoveryCode},201,{'Set-Cookie':pending.cookie});
+  }
+  if(['/api/login','/api/recover'].includes(path)&&method==='POST') {
+    const data=await body(request),login=loginAddress(data.login),password=validPassword(data.password);
+    await rate(db,request,path,login);
     const account=await db.prepare('SELECT * FROM accounts WHERE login=?').bind(login).first();
     if(path==='/api/recover') {
       const code=String(data.recoveryCode||'');
@@ -183,7 +209,20 @@ async function api(request,env) {
     const offset=Number(new URL(request.url).searchParams.get('offset')||0);
     if(!Number.isSafeInteger(offset)||offset<0||offset>1_000_000)fail(400,'Neplatná stránka přehledu.');
     await rate(db,request,'admin-read',account.id,120);
-    return json(await accountOverview(db,offset,env));
+    const [overview,registration]=await Promise.all([accountOverview(db,offset,env),registrationSettings(db,env)]);
+    return json({...overview,registration});
+  }
+  if(path==='/api/admin/invitations'&&method==='POST') {
+    if(accountRole(account,env)!=='admin')fail(403,'Uživatele může pozvat pouze správce.');
+    const data=await body(request),login=loginAddress(data.login),delivery=data.delivery??'email';
+    if(delivery!=='email'&&delivery!=='link')fail(400,'Vyber platný způsob doručení pozvánky.');
+    await rate(db,request,'admin-invite',account.id,30);
+    return json(await issueSetupLink(db,env,login,'invite',{random,digest,fail,delivery}),201);
+  }
+  if(path==='/api/admin/registration'&&method==='PUT') {
+    if(accountRole(account,env)!=='admin')fail(403,'Režim registrace může měnit pouze správce.');
+    const {mode}=await body(request);
+    return json(await changeRegistration(db,env,mode,fail));
   }
   if(path==='/api/logout'&&method==='POST') {
     const token=(request.headers.get('Cookie')||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(`${cookieName(request)}=`))?.split('=')[1];

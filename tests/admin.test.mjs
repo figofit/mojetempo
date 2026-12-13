@@ -9,6 +9,7 @@ import {build} from 'esbuild';
 import {spawnSync} from 'node:child_process';
 import {createHash,createCipheriv,randomBytes} from 'node:crypto';
 import {accountRole} from '../worker/admin.mjs';
+import {fixtureSetupLink} from './test-db.mjs';
 
 // Exercise the actual API handler and actual SQLite queries, including auth,
 // schema initialization, owner selection, and pagination. No Cloudflare calls.
@@ -78,9 +79,12 @@ async function fixture() {
     return {status:response.status,headers:response.headers,body:await response.json()};
   }
   const password='Strong-test-password-42';
+  await request('/api/session');
   async function register(login) {
-    const response=await request('/api/register',{method:'POST',data:{login,password,role:'admin'}});
+    const token=fixtureSetupLink(sqlite,login);
+    const response=await request('/api/account-setup/complete',{method:'POST',data:{token,password,login:'another@example.test',role:'admin'}});
     assert.equal(response.status,201);
+    assert.equal(response.body.user.login,login);
     return {...response.body.user,cookie:response.headers.get('Set-Cookie').split(';')[0],recoveryCode:response.body.recoveryCode};
   }
   const owner=await register('owner@example.test');
@@ -148,7 +152,7 @@ test('overview exposes bounded account metadata and totals without diary or auth
     const response=await f.request('/api/admin/overview',{user:f.owner});
     assert.deepEqual(response.body.totals,{accounts:2,accountsWithSyncedDiary:1,photoBytes:Buffer.byteLength('DO_NOT_DISCLOSE_PHOTO')});
     assert.equal(response.body.users.length,2);
-    for(const user of response.body.users)assert.deepEqual(Object.keys(user).sort(),['createdAt','id','login','role']);
+    for(const user of response.body.users)assert.deepEqual(Object.keys(user).sort(),['createdAt','id','login','role','verifiedAt']);
     const serialized=JSON.stringify(response.body);
     for(const privateValue of ['DO_NOT_DISCLOSE','password_hash','recovery_hash','salt',f.owner.recoveryCode,f.owner.cookie])assert.ok(!serialized.includes(privateValue));
   }finally{f.sqlite.close();}
@@ -159,7 +163,15 @@ test('overview paginates with stable ordering and rejects invalid offsets',async
   try {
     f.env.ADMIN_ACCOUNT_ID=f.owner.id;
     const insert=f.sqlite.prepare('INSERT INTO accounts(id,login,password_hash,salt,recovery_hash,created_at) VALUES(?,?,?,?,?,?)');
-    for(let index=0;index<55;index++)insert.run(crypto.randomUUID(),`test-${index}@example.test`,'hash','salt','recovery',Date.now()+index);
+    const claim=f.sqlite.prepare('UPDATE account_setup_links SET claimed_account_id=? WHERE login=?');
+    const clear=f.sqlite.prepare('DELETE FROM account_setup_links WHERE login=?');
+    for(let index=0;index<55;index++){
+      const id=crypto.randomUUID(),login=`test-${index}@example.test`;
+      fixtureSetupLink(f.sqlite,login);
+      claim.run(id,login);
+      insert.run(id,login,'hash','salt','recovery',Date.now()+index);
+      clear.run(login);
+    }
     const first=(await f.request('/api/admin/overview',{user:f.owner})).body;
     assert.equal(first.users.length,50);assert.equal(first.nextOffset,50);
     const last=(await f.request('/api/admin/overview?offset=50',{user:f.owner})).body;

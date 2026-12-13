@@ -734,12 +734,12 @@ function openAccount() {
 }
 function setAuthMode(mode) {
   authMode=mode;
-  const title={login:'Přihlásit se',register:'Vytvořit účet',recover:'Nastavit nové heslo'}[mode];
+  const title=mode==='recover'?'Nastavit nové heslo':'Přihlásit se';
   $('#account-heading').textContent=title;$('#account-submit').textContent=title;
   $('#recovery-field').classList.toggle('hidden',mode!=='recover');
   $('#account-form [name="recoveryCode"]').required=mode==='recover';
   $('#account-form [name="password"]').autocomplete=mode==='login'?'current-password':'new-password';
-  $('#auth-help').textContent=mode==='register'?'E-mail slouží jako přihlašovací jméno; ověřovací ani obnovovací zprávy zatím neposíláme. Po registraci si ulož obnovovací klíč.':mode==='recover'?'Zadej e-mail, nové heslo a klíč, který sis uložil při registraci. Ostatní zařízení se odhlásí.':'Na dalším zařízení se přihlas stejným e-mailem a heslem.';
+  $('#auth-help').textContent=mode==='recover'?'Zadej e-mail, nové heslo a klíč, který sis uložil při registraci. Ostatní zařízení se odhlásí.':'Na dalším zařízení se přihlas stejným e-mailem a heslem.';
   document.querySelectorAll('[data-auth-mode]').forEach(button=>button.classList.toggle('active',button.dataset.authMode===mode));
 }
 function selectPlace(place) {
@@ -856,7 +856,6 @@ async function action(name,element) {
   if(['plan-prev','plan-next','plan-today'].includes(name)){if(name==='plan-today')planReference=new Date();else{planReference=new Date(planReference);planReference.setDate(planReference.getDate()+(name==='plan-prev'?-7:7));}render();return;}
   if(name==='end-rest'){await persist(current=>({...current,settings:{...current.settings,...endRest(current.settings,element.dataset.restId)}}));render();notify('Plnění plánu a cílů je znovu aktivní.');return;}
   if(name==='remove-rest'){await persist(current=>({...current,settings:{...current.settings,restPeriods:(current.settings.restPeriods||[]).filter(period=>period.id!==element.dataset.restId)}}));render();return;}
-  if(name==='invite-register'){openAccount();setAuthMode('register');return;}
   if(name==='accept-invitation'){
     element.disabled=true;
     try {await acceptInvitation(invitationCode);state=(await loadState())||emptyDiary();invitationCode='';invitationData=null;invitationRevision++;demo=false;history.replaceState(null,'','#chronicle');navigate('chronicle');notify('Milník je uložený ve tvé kronice.');}

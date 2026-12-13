@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import uuid
+from local_setup import seed_setup_links
 
 ROOT=Path(__file__).resolve().parent.parent
 checks=[]
@@ -67,7 +68,10 @@ with tempfile.TemporaryDirectory(prefix='tempo-cloud-test-') as temporary:
                 for page in pages:page.on('pageerror',lambda error:errors.append(str(error)));page.goto(base)
                 phone,windows,stranger=pages
                 login=f'test-{uuid.uuid4().hex}@example.test'
+                stranger_login=f'other-{uuid.uuid4().hex}@example.test'
                 password='Test-only-correct-horse-42'
+                tokens=seed_setup_links(command,working_directory,environment,Path(temporary)/'db',
+                                        [login,stranger_login],None if runtime=='pages' else 'local')
 
                 def run(page,expression,arg=None):return page.evaluate(expression,arg)
                 def storage(page,expression,arg=None):return run(page,'async arg => {const s=await import("./storage.mjs");'+expression+'}',arg)
@@ -81,14 +85,10 @@ with tempfile.TemporaryDirectory(prefix='tempo-cloud-test-') as temporary:
                       return {status:response.status,body:await response.json()};
                     }""",{'path':path,'method':method,'data':data,'owner':owner})
 
-                phone.goto(base+'/#settings');phone.locator('[data-action="open-account"]').click()
-                phone.locator('[data-auth-mode="register"]').click()
-                phone.locator('#account-form [name="login"]').fill(login)
-                phone.locator('#account-form [name="password"]').fill(password)
-                phone.locator('#account-submit').click();phone.locator('#recovery-result').wait_for(state='visible')
-                recovery=phone.locator('#recovery-code').input_value()
-                check('registration exposes a recovery key and logs in with an HttpOnly cookie',len(recovery)==64 and all(c['httpOnly'] and c['sameSite']=='Strict' for c in contexts[0].cookies()))
-                phone.locator('#recovery-result [data-action="close-account"]').click()
+                phone.locator('#main-nav .nav-item').first.wait_for(state='visible')
+                activation=storage(phone,'return s.authenticate("account-setup/complete",arg)',{'token':tokens[login],'password':password})
+                recovery=activation['recoveryCode']
+                check('account activation returns a recovery key and sets an HttpOnly cookie',len(recovery)==64 and any(c['httpOnly'] and c['sameSite']=='Strict' for c in contexts[0].cookies()))
                 storage(windows,'await s.authenticate("login",arg)',{'login':login,'password':password})
                 check('second independent device signs in to the same account',storage(phone,'return s.getAccount().user.id')==storage(windows,'return s.getAccount().user.id'))
 
@@ -205,7 +205,7 @@ with tempfile.TemporaryDirectory(prefix='tempo-cloud-test-') as temporary:
                 if not (run(phone,'()=>document.documentElement.scrollWidth<=innerWidth')):raise AssertionError('Strength controls overflow on mobile')
 
                 check('anonymous requests cannot read diaries',api(stranger,'/api/diary')['status']==401)
-                stranger_user=storage(stranger,'return s.authenticate("register",arg)',{'login':f'other-{uuid.uuid4().hex}@example.test','password':password})
+                stranger_user=storage(stranger,'return s.authenticate("account-setup/complete",arg)',{'token':tokens[stranger_login],'password':password})
                 # New schedule fields and exercise metadata use the same private D1 snapshots.
                 rest={'id':'pause-device-test','start':planning['date'],'end':planning['date'],'label':'Volněji'}
                 mobility={'id':'mobility-device-test','createdAt':'2026-10-29T12:00:00Z','date':planning['date'],'type':'mobility','duration':15,'title':'Mobilita','mobilityExercises':['dead-bug','custom:Moje kyčle']}

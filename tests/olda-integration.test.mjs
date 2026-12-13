@@ -5,7 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {testDatabase} from './test-db.mjs';
+import {testDatabase,fixtureSetupLink} from './test-db.mjs';
 import {convertOldaBoard} from '../legacy-olda.mjs';
 import {emptyDiary,mergeDiaries} from '../sync-rules.mjs';
 import {personalSettings} from '../personal.mjs';
@@ -39,7 +39,8 @@ test('two actual origins share the same owner diary and photo; coach delegation 
     if(method!=='GET'){headers.Origin=origin||host;headers['Content-Type']=photo?'image/png':'application/json';}
     return worker.fetch(new Request(host+path,{method,headers,...(data!==undefined?{body:JSON.stringify(data)}:photo?{body:photo}:{})}),{...env,...(host.includes('olda.')?{OLDA_DIARY:'olda'}:{})});
   };
-  const register=async(login)=>{const res=await request('https://moje.test','/api/register',{method:'POST',data:{login,password:'Only-isolated-fixture-2026!'}});assert.equal(res.status,201);const data=await res.json();return {...data.user,cookie:res.headers.get('Set-Cookie').split(';')[0]};};
+  await request('https://moje.test','/api/session');
+  const register=async(login)=>{const res=await request('https://moje.test','/api/account-setup/complete',{method:'POST',data:{token:fixtureSetupLink(sqlite,login),password:'Only-isolated-fixture-2026!'}});assert.equal(res.status,201);const data=await res.json();return {...data.user,cookie:res.headers.get('Set-Cookie').split(';')[0]};};
   const owner=await register('olda@example.test'),coach=await register('coach@example.test'),stranger=await register('other@example.test');
   await db.prepare('INSERT INTO diary_links VALUES(?,?,?,?)').bind('olda',owner.id,coach.id,Date.now()).run();env.ADMIN_ACCOUNT_ID=stranger.id;
   assert.equal((await request('https://olda.test','/api/diary')).status,401);

@@ -6,7 +6,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {buildOlda} from './build_olda.mjs';
-import {testDatabase} from '../tests/test-db.mjs';
+import {testDatabase,fixtureSetupLink} from '../tests/test-db.mjs';
 import {DEFAULT_SETTINGS} from '../domain.mjs';
 import {personalSettings} from '../personal.mjs';
 
@@ -15,9 +15,10 @@ await buildOlda();
 const bundle=path.join(root,'node_modules/.cache/olda-preview-worker.mjs');
 await build({entryPoints:[path.join(root,'clients/olda/server/shared-worker.mjs')],outfile:bundle,bundle:true,format:'esm',platform:'neutral',loader:{'.sql':'text'},logLevel:'silent'});
 const worker=(await import(pathToFileURL(bundle).href+'?'+Date.now())).default;
-const {db}=testDatabase(),password='Only-local-fixture-2026!';
+const {db,sqlite}=testDatabase(),password='Only-local-fixture-2026!';
 const env={DB:db,OLDA_PRESENTATION:JSON.stringify({name:'Olda',salutation:'Oldo',dedication:'Ukázkový vzkaz pro lokální náhled. Skutečný text je jen v nasazení.',signature:'Michal'})};
-const register=async login=>{const res=await worker.fetch(new Request('http://localhost/api/register',{method:'POST',headers:{Origin:'http://localhost','Content-Type':'application/json'},body:JSON.stringify({login,password})}),env);const value=await res.json();if(!res.ok)throw new Error(value.error);return value.user;};
+await worker.fetch(new Request('http://localhost/api/session'),env);
+const register=async login=>{const res=await worker.fetch(new Request('http://localhost/api/account-setup/complete',{method:'POST',headers:{Origin:'http://localhost','Content-Type':'application/json'},body:JSON.stringify({token:fixtureSetupLink(sqlite,login),password})}),env);const value=await res.json();if(!res.ok)throw new Error(value.error);return value.user;};
 const owner=await register('olda@example.test'),coach=await register('michal@example.test');env.ADMIN_ACCOUNT_ID=coach.id;
 await db.prepare('INSERT INTO diary_links VALUES(?,?,?,?)').bind('olda',owner.id,coach.id,Date.now()).run();
 

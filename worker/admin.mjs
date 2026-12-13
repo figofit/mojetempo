@@ -16,8 +16,15 @@ export function publicAccount(account,env) {
 /** Account metadata only: do not select diary JSON, health entries, or photo bytes. */
 export async function accountOverview(db,offset,env) {
   const totals=await db.prepare('SELECT (SELECT COUNT(*) FROM accounts) AS accounts, (SELECT COUNT(*) FROM diaries WHERE revision>0) AS accountsWithSyncedDiary, (SELECT COALESCE(SUM(length(bytes)),0) FROM photos) AS photoBytes').first();
-  const page=await db.prepare('SELECT id,login,created_at AS createdAt FROM accounts ORDER BY created_at DESC,id DESC LIMIT 51 OFFSET ?').bind(offset).all();
-  return {totals,users:page.results.slice(0,50).map(user=>({...user,role:accountRole(user,env)})),nextOffset:page.results.length>50?offset+50:null};
+  const page=await db.prepare(`SELECT a.id,a.login,a.created_at AS createdAt,v.verified_at AS verifiedAt FROM accounts a
+    LEFT JOIN account_email_verifications v ON v.account_id=a.id ORDER BY a.created_at DESC,a.id DESC LIMIT 51 OFFSET ?`).bind(offset).all();
+  const pending=await db.prepare(`SELECT login, MAX(COALESCE(sent_at,created_at)) AS issuedAt, MAX(expires_at) AS expiresAt FROM account_setup_links
+    WHERE purpose='invite' AND (delivery='link' OR sent_at IS NOT NULL) AND expires_at>?
+    GROUP BY login ORDER BY issuedAt DESC,login LIMIT 51 OFFSET ?`).bind(Date.now(),offset).all();
+  return {
+    totals, users:page.results.slice(0,50).map(user=>({...user,role:accountRole(user,env)})), invitations:pending.results.slice(0,50),
+    nextOffset:page.results.length>50||pending.results.length>50?offset+50:null,
+  };
 }
 import adminConfig from '../admin.config.json' with {type:'json'};
 

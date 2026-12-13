@@ -4,6 +4,7 @@ from urllib.request import urlopen
 from urllib.error import URLError, HTTPError
 from playwright.sync_api import sync_playwright
 import hashlib,json,os,shutil,signal,socket,subprocess,tempfile,time,uuid
+from local_setup import seed_setup_links
 
 ROOT=Path(__file__).resolve().parent.parent
 checks=[]
@@ -31,8 +32,9 @@ with tempfile.TemporaryDirectory(prefix='tempo-invitation-smoke-') as temporary:
     (temp/'wrangler.toml').write_text('name="tempo-invitation-test"\npages_build_output_dir="./public"\ncompatibility_date="2026-10-29"\n[[d1_databases]]\nbinding="DB"\ndatabase_name="tempo-invitation-test"\ndatabase_id="11111111-1111-4111-8111-111111111111"\n')
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     base=f'http://127.0.0.1:{port}/';link=base+'#pozvanka='+code
+    command=[str(ROOT/'node_modules/.bin/wrangler')]
     with (temp/'runtime.log').open('w+') as log:
-        process=subprocess.Popen([str(ROOT/'node_modules/.bin/wrangler'),'pages','dev',str(public),'--ip','127.0.0.1','--port',str(port),'--persist-to',str(temp/'db')],cwd=temp,env=environment,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+        process=subprocess.Popen([*command,'pages','dev',str(public),'--ip','127.0.0.1','--port',str(port),'--persist-to',str(temp/'db')],cwd=temp,env=environment,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
         try:
             for attempt in range(120):
                 try:
@@ -50,16 +52,21 @@ with tempfile.TemporaryDirectory(prefix='tempo-invitation-smoke-') as temporary:
                 errors=[];urls=[]
                 for page in [phone,pc,stranger]:page.on('pageerror',lambda e:errors.append(str(e)));page.on('request',lambda r:urls.append(r.url))
                 login=f'invited-{uuid.uuid4().hex}@example.test';password='Only-for-local-test-42'
+                stranger_login=f'stranger-{uuid.uuid4().hex}@example.test'
+                tokens=seed_setup_links(command,temp,environment,temp/'db',[login,stranger_login])
                 phone.goto(link)
                 phone.locator('[data-action="invite-register"]').wait_for(state='visible')
                 check('private invitation shows the requested personal milestone', 'Testovací profil' in phone.locator('.invitation-panel h1').inner_text() and 'Zkušební milník' in phone.locator('.invitation-milestone').inner_text() and '8. 10. 2026' in phone.locator('.invitation-milestone').inner_text())
                 check('invitation token stays out of navigation and resource URLs',not any(code in url for url in urls))
-                phone.locator('[data-action="invite-register"]').click()
+                check('account creation is offered through ITFIT Síla',phone.locator('[data-action="invite-register"]').get_attribute('href')=='https://sila.itfit.cz/sila/ucet/#registrace')
+                pc.goto(base)
+                pc.locator('#main-nav .nav-item').first.wait_for(state='visible')
+                pc.evaluate('async arg=>{const s=await import("./storage.mjs");await s.authenticate("account-setup/complete",arg);}',{'token':tokens[login],'password':password})
+                phone.locator('.invitation-panel [data-action="open-account"]').click()
                 phone.locator('#account-form [name="login"]').fill(login)
                 phone.locator('#account-form [name="password"]').fill(password)
                 phone.locator('#account-submit').click()
-                phone.locator('#recovery-result').wait_for(state='visible')
-                phone.locator('#recovery-result [data-action="close-account"]').click()
+                phone.locator('#account-dialog').wait_for(state='hidden')
                 phone.locator('[data-action="accept-invitation"]').click()
                 phone.locator('.timeline-card').wait_for(state='visible')
                 diary=phone.evaluate('async()=> (await import("./storage.mjs")).loadState()')
@@ -76,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix='tempo-invitation-smoke-') as temporary:
                 check('reopening the invitation does not duplicate the moment',len(phone.evaluate('async()=> (await import("./storage.mjs")).loadState()')['entries'])==1)
                 stranger.goto(base)
                 stranger.locator('#main-nav .nav-item').first.wait_for(state='visible')
-                stranger.evaluate('async arg=>{const s=await import("./storage.mjs");await s.authenticate("register",arg);}',{'login':f'stranger-{uuid.uuid4().hex}@example.test','password':password})
+                stranger.evaluate('async arg=>{const s=await import("./storage.mjs");await s.authenticate("account-setup/complete",arg);}',{'token':tokens[stranger_login],'password':password})
                 stranger.goto(link)
                 stranger.locator('.invitation-panel').get_by_text('Tato pozvánka už byla použitá.',exact=False).wait_for()
                 check('another account cannot claim the invitation or see the invited account identity',stranger.locator('[data-action="accept-invitation"]').count()==0 and login not in stranger.locator('.invitation-panel').inner_text() and len(stranger.evaluate('async()=> (await import("./storage.mjs")).loadState()')['entries'])==0)
