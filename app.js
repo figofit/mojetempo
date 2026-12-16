@@ -63,7 +63,8 @@ const views = {overview:'Přehled',plan:'Můj plán',diary:'Deník aktivit',chro
 const viewIcons = {overview:'grid',plan:'calendar',diary:'book',chronicle:'image',stats:'chart',modules:'layers'};
 // Olda's client brings its own tabs; plan, modules and settings live under "Více".
 if(originalOlda)Object.assign(views,originalOlda.views||{},{more:'Více'});
-const viewLabel=view=>originalOlda?.labels?.[view]||views[view];
+const oldaMember=()=>!!originalOlda&&getAccount().diary?.mode==='owner';
+const viewLabel=view=>(oldaMember()&&({overview:'Přehled',stats:'Pokrok'})[view])||originalOlda?.labels?.[view]||views[view];
 let oldaStatsTab='year';
 let state = {version:1,entries:[],settings:{...DEFAULT_SETTINGS, modules:[...DEFAULT_SETTINGS.modules]},onboardingComplete:false};
 let demo = false;
@@ -102,6 +103,7 @@ function notify(message, error = false) {
 // Olda's one-tap records (quick) need a signed-in account, not the shared-writing switch.
 async function persist(update,{quick=false}={}) {
   if(originalOlda&&getAccount().readOnly)throw new Error('Pro zápis a úpravy se přihlas tlačítkem nahoře.');
+  if(oldaMember()&&!quick)throw new Error('Společné zápisy upravuje Michal.');
   if(originalOlda&&!quick&&!document.body.classList.contains('olda-editing'))throw new Error('Zápis odemkneš tlačítkem „Jen čtení“ nahoře.');
   if (!storageReady) throw new Error('Úložiště není dostupné. Povol ukládání dat v prohlížeči a obnov stránku.');
   state = await updateState(current => update(current || {version:1,entries:[],settings:{...DEFAULT_SETTINGS,modules:[...DEFAULT_SETTINGS.modules]},onboardingComplete:false}));
@@ -336,6 +338,7 @@ async function hydratePhotos(revision) {
 
 function render() {
   const calendarToday=localDate();
+  if(oldaMember()&&!['overview','lifts','stats','together','chronicle','diary','more'].includes(currentView))currentView='more';
   if(originalOlda&&renderedDate&&renderedDate!==calendarToday){
     routineReference=advanceRoutineReference(routineReference,renderedDate,calendarToday);
     if(consistencyMonth===renderedDate.slice(0,7))consistencyMonth=calendarToday.slice(0,7);
@@ -357,15 +360,16 @@ function render() {
   const renderers={more:()=>originalOlda.more(state,getAccount(),{icon}),overview:()=>renderOverview(stats),plan:renderPlan,diary:()=>renderDiary(stats),chronicle:()=>renderChronicle(stats,{today:calendarToday,canWrite}),stats:()=>renderStats(stats),modules:renderModules,settings:renderSettings,invite:()=>renderInvitation(invitationData,getAccount().user,invitationError)};
   const allowed=!originalOlda||!!getAccount().diary;
   $('#view-content').classList.toggle('original-home',!!originalOlda&&(currentView==='overview'||!allowed));
-  const signedIn=!!getAccount().diary,canWrite=signedIn&&document.body.classList.contains('olda-editing');
+  const signedIn=!!getAccount().diary,canWrite=signedIn&&!oldaMember()&&document.body.classList.contains('olda-editing');
   if(originalOlda){
+    document.body.classList.toggle('olda-member',oldaMember());
     document.body.dataset.oldaView=currentView;
     document.body.classList.toggle('olda-locked',!allowed);
     document.body.classList.toggle('olda-editing',canWrite);
     const mode=document.querySelector('.olda-mode');
-    if(mode){mode.classList.toggle('is-on',canWrite);mode.setAttribute('aria-pressed',String(canWrite));mode.querySelector('.olda-mode-label').textContent=canWrite?'Zapisujeme spolu':signedIn?'Jen čtení':'Přihlásit k zápisu';}
+    if(mode){mode.hidden=oldaMember();mode.classList.toggle('is-on',canWrite);mode.setAttribute('aria-pressed',String(canWrite));mode.querySelector('.olda-mode-label').textContent=canWrite?'Zapisujeme spolu':signedIn?'Jen čtení':'Přihlásit k zápisu';}
   }
-  $('#view-content').innerHTML=allowed&&originalOlda?.render?.[currentView]?originalOlda.render[currentView](state,getAccount(),{today:localDate(),signedIn,canWrite,icon,summary:renderTrainingSummary,history:()=>renderHistoryDashboard(state)}):originalOlda&&(!allowed||currentView==='overview')?originalOlda.overview(allowed?state:emptyDiary(),getAccount(),allowed?{week:trainingRoutineWeek(state,routineReference),previous:trainingRoutineWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),cardio:cardioWeek(state,routineReference),previousCardio:cardioWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),pulse:renderOverviewPulse(state),today:localDate(),signedIn,canWrite,icon}:{}):renderers[currentView]();
+  $('#view-content').innerHTML=allowed&&originalOlda?.render?.[currentView]?originalOlda.render[currentView](state,getAccount(),{today:localDate(),signedIn,canWrite,member:oldaMember(),icon,summary:renderTrainingSummary,history:()=>renderHistoryDashboard(state)}):originalOlda&&(!allowed||currentView==='overview')?originalOlda.overview(allowed?state:emptyDiary(),getAccount(),allowed?{week:trainingRoutineWeek(state,routineReference),previous:trainingRoutineWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),cardio:cardioWeek(state,routineReference),previousCardio:cardioWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),pulse:renderOverviewPulse(state),today:localDate(),signedIn,canWrite,icon}:{}):renderers[currentView]();
   if(originalOlda)flattenOldaDetails($('#view-content'));
   if(allowed&&(currentView==='stats'&&!(originalOlda&&state.settings.trainingHistory)||currentView==='overview'&&!originalOlda))$('#view-content .page-heading, #view-content .today-panel')?.insertAdjacentHTML('afterend',renderTrainingSummary());
   if(currentView==='modules'&&allowed)$('#view-content').insertAdjacentHTML('beforeend',renderHabitJournal(state.settings,habitJournalDate)+renderPersonalFields(state.settings,{coached:coachingEnabled()}));
@@ -731,7 +735,7 @@ function validatedSettings(input) {
 
 function renderAccountStatus() {
   const account=getAccount();
-  if(originalOlda){document.body.classList.toggle('olda-reader',account.readOnly);if(account.readOnly)document.body.classList.remove('olda-editing');$('#settings-nav').classList.toggle('hidden',account.readOnly);}
+  if(originalOlda){document.body.classList.toggle('olda-reader',account.readOnly);if(account.readOnly)document.body.classList.remove('olda-editing');$('#settings-nav').classList.toggle('hidden',account.readOnly||oldaMember());}
   $('#account-profile').dataset.signedIn=account.diary?'true':'false';
   $('#account-profile').textContent=account.user?account.user.login:originalOlda?'Osobní nástěnka':'Osobní deník · v tomto prohlížeči';
   // Syncing runs by itself (after every change, every 30 s, on focus and when back online).
@@ -925,7 +929,7 @@ async function action(name,element) {
 
 if(originalOlda)window.addEventListener('olda-editing',()=>render());
 // The personal client renders its own screens and writes through the same shared diary.
-originalOlda?.connect?.({persist,compressPhoto,savePhoto,deletePhoto,render:()=>render(),notify,getState:()=>state,getAccount,openEntry:(id,preset)=>openEntry(id,preset),canWrite:()=>document.body.classList.contains('olda-editing')});
+originalOlda?.connect?.({persist,compressPhoto,savePhoto,deletePhoto,render:()=>render(),notify,getState:()=>state,getAccount,openEntry:(id,preset)=>openEntry(id,preset),canWrite:()=>getAccount().diary?.mode==='coach'&&document.body.classList.contains('olda-editing')});
 document.addEventListener('click',event=>{
   const oldPage=event.target.closest('[data-page]');if(originalOlda&&oldPage){location.hash=originalOlda.routes[oldPage.dataset.page]||'overview';return;}
   const exerciseFilterButton=event.target.closest('[data-exercise-filter]');if(exerciseFilterButton){exerciseFilter=exerciseFilterButton.dataset.exerciseFilter;renderExerciseLibrary();return;}

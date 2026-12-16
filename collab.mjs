@@ -15,6 +15,29 @@ const span=(from,to)=>from===to?stamp(from):`${stamp(from)} – ${stamp(to)}`;
 const settle=(state,patch)=>({...state,settings:{...state.settings,...patch},onboardingComplete:true});
 const clip=(value,max)=>{const text=String(value||'').trim().replace(/\s+/g,' ');return text.length>max?text.slice(0,max-1).trimEnd()+'…':text;};
 
+// Keep conversation separate from completed work, tasks and workout notes.
+export function addCollabNote(state,{text,area='jine'},mode,today=localDate()){
+  const author=mode==='owner'?'olda':mode==='coach'?'michal':null;
+  const notes=state.settings.collabNotes||[],value=String(text||'').trim();
+  if(!author||!COLLAB_AREAS.includes(area)||area==='trenink')throw new Error('Vyber oblast poznámky.');
+  if(!value||value.length>1000)throw new Error('Napiš poznámku do 1 000 znaků.');
+  if(notes.length>=600)throw new Error('Poznámek je už 600. Nejdřív některou ze svých poznámek odeber.');
+  const note={id:'note-'+crypto.randomUUID(),date:today,at:Date.now(),author,area,text:value};
+  return settle(state,{collabNotes:[...notes,note]});
+}
+export function removeCollabNote(state,id,mode){
+  const notes=state.settings.collabNotes||[],note=notes.find(n=>n.id===id);
+  if(!note||note.author!==(mode==='owner'?'olda':mode==='coach'?'michal':null))throw new Error('Odebrat můžeš jen vlastní poznámku.');
+  return settle(state,{collabNotes:notes.filter(n=>n!==note)});
+}
+
+export function digitalWork(state,today=localDate()){
+  const lists=questLists(state,today),work=item=>item.area!=='trenink';
+  const open=lists.open.filter(work),done=lists.done.filter(work);
+  const pinned=agenda(state,today).quests.filter(work);
+  return {open,done,pinned,notes:[...(state.settings.collabNotes||[])].sort((a,b)=>b.at-a.at||b.id.localeCompare(a.id))};
+}
+
 // --- Quests -------------------------------------------------------------------------------
 
 export function addQuest(state,{title,owner='spolu',area='jine',agenda=true,due=null,note='',kind=''},today=localDate()) {

@@ -2,7 +2,7 @@
 import {normalizeTrainingHistory} from './history-model.mjs';
 import {programSettings} from './program.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const PERSONAL_DEFAULTS=Object.freeze({customHabits:[],personalFields:[],personalPlan:{title:'',focus:'',notes:'',exercises:[]},personalProfile:null,trainingRoutine:[],trainingSkips:[],jointTrainingAnchor:null,weeklyCardio:null,trainingHistory:null,trainingProgram:null,weekReports:[],weekGoal:null,coachNote:null,quests:[],workLog:[],collabLinks:[],greeting:null});
+export const PERSONAL_DEFAULTS=Object.freeze({customHabits:[],personalFields:[],personalPlan:{title:'',focus:'',notes:'',exercises:[]},personalProfile:null,trainingRoutine:[],trainingSkips:[],jointTrainingAnchor:null,weeklyCardio:null,trainingHistory:null,trainingProgram:null,weekReports:[],weekGoal:null,coachNote:null,quests:[],collabNotes:[],workLog:[],collabLinks:[],greeting:null});
 const text=(value,max)=>typeof value==='string'&&value.length<=max;
 export const COLLAB_AREAS=Object.freeze(['trenink','web','site','google','prezentace','jine']);
 export const COLLAB_OWNERS=Object.freeze(['olda','michal','spolu']);
@@ -81,6 +81,14 @@ export function personalSettings(input={}) {
     seenQuest(q);
     return {id:q.id,title:q.title.trim(),owner:q.owner,area:q.area??'jine',kind:q.kind??'',status,agenda:status==='open'&&(q.agenda??false),due:q.due??null,note:(q.note??'').trim(),createdAt:q.createdAt,doneAt:status==='open'?null:q.doneAt??null};
   });
+  const notes=input.collabNotes??[],seenNote=unique(notes,600,'Neplatné poznámky ve Spolu.');
+  output.collabNotes=notes.map(item=>{
+    if(!item||!id(item.id,'note')||!['olda','michal'].includes(item.author)||!COLLAB_AREAS.includes(item.area)||item.area==='trenink'||
+      !text(item.text,1000)||!item.text.trim()||!validDate(item.date)||!Number.isSafeInteger(item.at)||item.at<0)
+      throw new Error('Zkontroluj text poznámky, oblast a datum.');
+    seenNote(item);
+    return {id:item.id,date:item.date,at:item.at,author:item.author,area:item.area,text:item.text.trim()};
+  }).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
   const log=input.workLog??[],seenLog=unique(log,2000,'Neplatný deník údržby.');
   output.workLog=log.map(item=>{
     if(!item||!id(item.id,'log')||!validDate(item.date)||!COLLAB_AREAS.includes(item.area)||!text(item.text,200)||!item.text.trim())throw new Error('Záznam údržby potřebuje datum, oblast a text do 200 znaků.');

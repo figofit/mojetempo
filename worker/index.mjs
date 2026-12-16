@@ -265,9 +265,10 @@ async function api(request,env) {
     // Installed older clients may edit an entry without knowing its newer fields.
     const previous=await db.prepare('SELECT revision,state FROM diaries WHERE account_id=?').bind(ownerId).first();
     if(previous.revision!==data.revision)fail(409,'Deník se mezitím změnil na jiném zařízení.');
-    const priorHistory=JSON.parse(previous.state).settings.trainingHistory,incomingHistory=data.state?.settings?.trainingHistory;
+    const previousState=JSON.parse(previous.state);
+    const priorHistory=previousState.settings.trainingHistory,incomingHistory=data.state?.settings?.trainingHistory;
     if(priorHistory?.cooperation&&incomingHistory&&typeof incomingHistory==='object'&&!Object.hasOwn(incomingHistory,'cooperation'))incomingHistory.cooperation=priorHistory.cooperation;
-    const priorEntries=new Map(JSON.parse(previous.state).entries.map(entry=>[entry.id,entry]));
+    const priorEntries=new Map(previousState.entries.map(entry=>[entry.id,entry]));
     for(const entry of Array.isArray(data.state?.entries)?data.state.entries:[]) {
       if(!entry||typeof entry!=='object')continue;
       const prior=priorEntries.get(entry.id);
@@ -278,6 +279,10 @@ async function api(request,env) {
       }
     }
     const state=validateState(data.state),serialized=JSON.stringify(state);
+    // The full diary is synchronized as one document. Keep the other writer's notes intact.
+    const author=diary.mode==='coach'?'michal':'olda';
+    const otherNotes=settings=>JSON.stringify((settings.collabNotes||[]).filter(note=>note.author!==author));
+    if(otherNotes(previousState.settings)!==otherNotes(state.settings))fail(403,'Měnit můžeš jen vlastní poznámky.');
     if(enc.encode(serialized).length>MAX_STATE)fail(413,'Deník účtu překročil 1,5 MB. Stáhni si zálohu.');
     const photos=await db.prepare('SELECT id FROM photos WHERE account_id=?').bind(ownerId).all();
     const available=new Set(photos.results.map(p=>p.id));

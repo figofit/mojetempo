@@ -10,7 +10,9 @@ import {weekGoal,weekSummary,seasonWeeks,seasonTotals,pendingWeeks,answerWeek,se
 import {trainingRoutineWeek,answerTraining} from './training-routine.mjs';
 import {FIRST_WONDER,realm,raisesWonder,roman,medievalValue,hasColor} from './realm.mjs';
 import {habitDefinitions,habitSettings,toggleHabit} from './habits.mjs';
-import {AREAS,OWNERS,addQuest,updateQuest,removeQuest,quickRequest,questLists,agenda,addLog,removeLog,lastLogByArea,saveLink,removeLink,setGreeting,greetingFor,reviewYear,reviewSeason,yearReview} from './collab.mjs';
+import {AREAS,OWNERS,addQuest,updateQuest,removeQuest,quickRequest,questLists,addLog,removeLog,lastLogByArea,saveLink,removeLink,setGreeting,greetingFor,reviewYear,digitalWork,addCollabNote,removeCollabNote,yearReview} from './collab.mjs';
+import {memberHome,deskLink,editableSolo,answerAttendance} from './member.mjs';
+let memberDay=null;
 const original=window.OldaOriginal;
 // Presentation is deployment-owned. The public source contains only a template.
 let presentationRequested=false;
@@ -28,7 +30,7 @@ async function loadPresentation(){
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Old links keep working; the five tabs are Středa, Týdny, Cviky, Spolu and Více.
-const routes={home:'overview',streda:'overview',tyden:'overview',train:'lifts',cviky:'lifts',vahy:'lifts',zapisy:'diary',habits:'modules',progress:'stats',pokrok:'stats',tydny:'stats',spolu:'together',questy:'together',rok:'together',kronika:'chronicle',vice:'more',settings:'settings',plan:'plan'};
+const routes={home:'overview',streda:'overview',tyden:'overview',train:'lifts',cviky:'lifts',vahy:'lifts',zapisy:'diary',habits:'modules',progress:'stats',pokrok:'stats',tydny:'stats',spolu:'together',questy:'together',rok:'stats',kronika:'chronicle',vice:'more',settings:'settings',plan:'plan'};
 const DAY_SHORT=['Po','Út','St','Čt','Pá','So','Ne'];
 const DAY_NAME=['pondělí','úterý','středa','čtvrtek','pátek','sobota','neděle'];
 const DAY_ON=['v pondělí','v úterý','ve středu','ve čtvrtek','v pátek','v sobotu','v neděli'];
@@ -149,13 +151,13 @@ function letter(profile) {
 }
 
 const profileOf=state=>({...original.profile,...(personalSettings(state.settings).personalProfile||{})});
-const lockNote=ctx=>ctx.canWrite?'':`<p class="olda-readnote">${ctx.icon('shield')}<span>${ctx.signedIn?'Zápis odemkneš tlačítkem <b>Jen čtení</b> nahoře.':'Zapisujeme spolu s Michalem. Pro zápis se přihlas tlačítkem nahoře.'}</span></p>`;
+const lockNote=ctx=>ctx.member||ctx.canWrite?'':`<p class="olda-readnote">${ctx.icon('shield')}<span>${ctx.signedIn?'Zápis odemkneš tlačítkem <b>Jen čtení</b> nahoře.':'Zapisujeme spolu s Michalem. Pro zápis se přihlas tlačítkem nahoře.'}</span></p>`;
 
 function sessionCard(entry,state,ctx,m,records) {
   const groups=sessionGroups(entry).filter(group=>group.name),ordinal=entry.together?m.ordinals.get(entry.id):null;
   const tag=entry.together?`<span class="olda-tag is-joint">Spolu${ordinal?' #'+ordinal:''}</span>`:'<span class="olda-tag">Sám</span>';
   const list=groups.length?`<ul class="olda-ex-summary">${groups.map(group=>{const record=records?.get(entry.id+'|'+group.key);return `<li><span>${esc(group.name)}${record?' <b class="olda-star" title="Rekord">★</b>':''}</span><small>${group.rows.map(rowText).join(', ')}</small></li>`;}).join('')}</ul>`:`<p class="olda-hint">Bez zapsaných cviků.${ctx.canWrite?' Můžeš je doplnit.':''}</p>`;
-  return `<article class="olda-session-card"><header><span class="olda-when">${DAY_SHORT[weekdayOf(entry.date)]} ${stamp(entry.date)}${entry.date.slice(0,4)!==ctx.today.slice(0,4)?' '+entry.date.slice(0,4):''}</span>${tag}${entry.energy?`<span class="olda-energy-tag">${ENERGY[entry.energy]}</span>`:''}${ctx.canWrite?`<button class="olda-link" data-action="olda-session" data-id="${esc(entry.id)}">${groups.length?'Upravit':'Doplnit cviky'}</button>`:''}</header>${sessionChecks(entry)}${list}${entry.note?`<p class="olda-said">${esc(entry.note)}</p>`:''}</article>`;
+  return `<article class="olda-session-card"><header><span class="olda-when">${DAY_SHORT[weekdayOf(entry.date)]} ${stamp(entry.date)}${entry.date.slice(0,4)!==ctx.today.slice(0,4)?' '+entry.date.slice(0,4):''}</span>${tag}${entry.energy?`<span class="olda-energy-tag">${ENERGY[entry.energy]}</span>`:''}${ctx.canWrite?`<button class="olda-link" data-action="olda-session" data-id="${esc(entry.id)}">${groups.length?'Upravit':'Doplnit cviky'}</button>`:ctx.member&&editableSolo(entry)?`<button class="olda-link" data-action="olda-extra" data-id="${esc(entry.id)}">${groups.length?'Moje cviky':'Doplnit cviky'}</button>`:''}</header>${sessionChecks(entry)}${list}${entry.note?`<p class="olda-said">${esc(entry.note)}</p>`:''}</article>`;
 }
 
 function recordIndex(entries,today) {
@@ -270,9 +272,9 @@ function renderStreda(state,account,ctx) {
   const soon=m.daysUntil===1?'ZÍTRA':'ZA '+m.daysUntil+' '+word(m.daysUntil,'DEN','DNY','DNÍ');
   const when=m.todayEntry?say('DNES JSME TRÉNOVALI SPOLU','DNEŠNÍ BITVA JE VYBOJOVÁNA'):m.daysUntil===0?say(`DNES V ${time} · TRÉNUJEME SPOLU`,`SHROMÁŽDĚNÍ DNES V ${time}`):say(`${dayName.toUpperCase()} ${stamp(m.date)} V ${time} · ${soon}`,`SHROMÁŽDĚNÍ ${DAY_ON[m.weekday].toUpperCase()} ${stamp(m.date)} V ${time} · ${soon}`);
   const since=state.settings.trainingHistory?.startDate?.slice(0,4);
-  const note=state.settings.coachNote,plan=agenda(state,today),greeting=greetingFor(state,today);
-  const agendaLine=plan.quests.length?`<a class="olda-agenda-line" href="#together">${ctx.icon('sparkles')}<span>Na ${DAY_ACC[plan.weekday]}: ${plan.quests.length} ${word(plan.quests.length,'věc','věci','věcí')} k probrání</span><span aria-hidden="true">›</span></a>`:'';
-  const wish=greeting?`<section class="olda-card olda-greeting"><p class="eyebrow">OD MICHALA</p><blockquote class="olda-wish">${esc(greeting.text)}</blockquote><a class="button secondary" href="#together">Náš rok ${reviewYear(today)} ›</a></section>`:'';
+  const note=state.settings.coachNote,greeting=greetingFor(state,today);
+  const agendaLine=ctx.member?'':deskLink(state,today,{esc,word,icon:ctx.icon});
+  const wish=greeting?`<section class="olda-card olda-greeting"><p class="eyebrow">OD MICHALA</p><blockquote class="olda-wish">${esc(greeting.text)}</blockquote><a class="button secondary" href="#stats">Náš rok ${reviewYear(today)} ›</a></section>`:'';
   const noteBlock=note?`<figure class="olda-note"><figcaption>Vzkaz do ${DAY_NAME[m.weekday]==='středa'?'středy':'příště'}</figcaption><blockquote>${esc(note.text)}</blockquote><p>Michal · ${stamp(note.date)}${ctx.canWrite?` · <button class="olda-link" popovertarget="olda-note-sheet">Změnit</button>`:''}</p></figure>`
     :ctx.canWrite?`<button class="olda-note is-empty" popovertarget="olda-note-sheet">${ctx.icon('plus')}<span>Napsat Oldovi vzkaz do příští středy</span></button>`:'';
   const noteSheet=ctx.canWrite?`<div id="olda-note-sheet" class="olda-sheet" popover><p class="eyebrow">VZKAZ PRO OLDU</p><h2>Co má Olda stihnout do středy?</h2><textarea id="olda-note-text" maxlength="500" rows="4" placeholder="Např. 2× sám: dřep, přítahy, 20 minut kolo.">${esc(note?.text||'')}</textarea><p class="olda-hint">Uvidí ho nahoře na Středě. Prázdný vzkaz se smaže.</p><div class="olda-sheet-actions"><button class="button secondary" popovertarget="olda-note-sheet" popovertargetaction="hide">Zavřít</button><button class="button primary" data-action="olda-note-save">Uložit vzkaz</button></div></div>`:'';
@@ -285,7 +287,7 @@ function renderStreda(state,account,ctx) {
   const eventCopy=journeyHero(highlights,m,medieval());
   const hero=`<section class="olda-hero citadel ${eventCopy?'is-celebrating':''}">${eventCopy||`<div class="olda-hero-copy"><p class="eyebrow">${esc(when)}</p><p class="olda-hero-hi">${say('Ahoj','Buď zdráv,')} ${esc(profile.salutation||'Oldo')}.</p><h1 class="olda-hero-title"><span>Společný trénink</span><strong>#${todayOrdinal||m.next}</strong>${medieval()?`<small class="olda-roman" aria-hidden="true">${roman(todayOrdinal||m.next)}</small>`:''}</h1><p class="olda-hero-sub">${m.count?`${m.count} ${word(m.count,'společný trénink','společné tréninky','společných tréninků')}${since?' od roku '+since:''}. `:''}${m.todayEntry?'Dnešek je zapsaný.':m.daysUntil===0?`Dnes se vidíme v ${time}.`:`Další se počítá ${DAY_ON[m.weekday]} v ${time}.`}</p></div>`}
     <div class="olda-hero-week">${weekRing(week)}<div><strong>Tento týden ${week.approx&&week.solo>week.soloDated?'≈':''}${week.total} z ${week.target}${week.met?' ★':''}</strong><p class="olda-legend"><span><i class="is-joint"></i>se mnou ${week.joint}×</span><span><i class="is-solo"></i>sám ${week.approx&&week.solo>week.soloDated?'≈':''}${week.solo}×</span>${week.cardio?`<span><i class="is-cardio"></i>kardio ${week.cardio}×</span>`:''}</p>${week.status==='sick'?'<p class="olda-hint">Tento týden nemoc. Nic se nedohání.</p>':''}</div></div>
-    ${meetRow}${!highlights.celebrate?photoReminder(highlights,state.settings.modules.includes('chronicle')):''}${noteBlock}${agendaLine}${actions}</section>${noteSheet}${timeSheet}`;
+    ${meetRow}${!highlights.celebrate?photoReminder(highlights,state.settings.modules.includes('chronicle')):''}${noteBlock}${actions}</section>${noteSheet}${timeSheet}`;
 
   // The week being answered stays on screen until Michal moves on, even after the first tap.
   const sticky=askWeek&&askWeek<mondayOf(today)?weekSummary(state,askWeek,today,goal):null;
@@ -303,7 +305,11 @@ function renderStreda(state,account,ctx) {
   const strip=`<a class="olda-card olda-strip-weeks" href="#stats"><div class="olda-card-head"><h2>Posledních ${recent.length} ${word(recent.length,'týden','týdny','týdnů')}</h2><span class="olda-link">Týdny ›</span></div><div class="olda-week-strip">${recent.map(w=>`<div class="${w.current?'is-current':''} ${w.status?'is-'+w.status:''}">${w.status==='sick'?'<span class="olda-sick-mark">nemoc</span>':dots(w)}<small>${stamp(w.start)}</small></div>`).join('')}</div></a>`;
 
   const summary=highlights.celebrate?milestoneCard(highlights.milestone,state,ctx):'';
-  return hero+summary+realmBar(state,m,ctx)+pingCard(state,account,ctx,m,goal)+liftBlock+ownFeed(state,account,ctx)+wish+`<div class="olda-columns">${lastBlock}${askBlock}${strip}</div>`+letter(profile);
+  if(ctx.member){
+    const home=memberHome(state,m,week,ctx,{esc,stamp,word,dayLabel:date=>DAY_NAME[weekdayOf(date)],time,selected:memberDay,salutation:profile.salutation||'Oldo'});
+    return home+noteBlock+summary+wish+lastBlock;
+  }
+  return hero+summary+realmBar(state,m,ctx)+pingCard(state,account,ctx,m,goal)+agendaLine+liftBlock+ownFeed(state,account,ctx)+wish+`<div class="olda-columns">${lastBlock}${askBlock}${strip}</div>`+letter(profile);
 }
 
 // --- Týdny ---------------------------------------------------------------------------------
@@ -319,11 +325,11 @@ function renderWeeks(state,account,ctx) {
   }).join('');
   const goalForm=ctx.canWrite?`<details class="olda-goal"><summary>Začátek mapy a týdenní cíl</summary><form id="olda-goal-form"><label class="form-field">Počítáme od<input type="date" name="since" value="${goal.since}" max="${today}"></label><label class="form-field">Cíl tréninků za týden<input type="number" name="target" min="1" max="14" step="1" value="${goal.target}"></label><p class="olda-hint">Mapa začne pondělím zvoleného týdne. Starší historie zůstává níže beze změny.</p><button type="button" class="button primary" data-action="olda-goal-save">Uložit</button></form></details>`:'';
   const story=ctx.history()||'';
-  return `<div class="olda-hello"><p class="eyebrow">OD ${stamp(goal.since).toUpperCase()} ${goal.since.slice(0,4)} · CÍL ${goal.target}× TÝDNĚ</p><h1>Týden po týdnu.</h1><p class="olda-hello-sub">Středu zapisujeme přesně, zbytek týdne podle toho, co Olda řekne. Nemoc se nepočítá jako neúspěch.</p></div>
+  return `<div class="olda-hello"><p class="eyebrow">OD ${stamp(goal.since).toUpperCase()} ${goal.since.slice(0,4)} · CÍL ${goal.target}× TÝDNĚ</p><h1>Týden po týdnu.</h1><p class="olda-hello-sub">${ctx.member?'Společné tréninky zapisuje Michal.':'Středu zapisujeme přesně, zbytek týdne podle toho, co Olda řekne.'} Nemoc se nepočítá jako neúspěch.</p></div>
     ${tiles}${notes?`<p class="olda-hint olda-tiles-note">${notes}</p>`:''}
     <p class="olda-legend"><span><i class="is-joint"></i>s Michalem</span><span><i class="is-solo"></i>sám</span><span><i class="is-empty"></i>chybí do cíle</span><span><i class="is-cardio"></i>kardio</span></p>
     <section class="olda-card olda-weeks">${ctx.canWrite?'<p class="olda-hint">Klepni na týden a doplň, co Olda říkal.</p>':''}${rows||'<p class="olda-hint">Mapa začne prvním týdnem.</p>'}</section>
-    ${goalForm}
+    ${goalForm}${annual(state,ctx)}
     <div class="olda-story"><p class="eyebrow">NÁŠ PŘÍBĚH${state.settings.trainingHistory?.startDate?' OD '+state.settings.trainingHistory.startDate.slice(0,4):''}</p>${ctx.summary()}${story}</div>`;
 }
 
@@ -347,22 +353,15 @@ function renderLifts(state,account,ctx) {
 
 // --- Spolu --------------------------------------------------------------------------------------
 
-const DAY_ACC=['pondělí','úterý','středu','čtvrtek','pátek','sobotu','neděli'];
 const AREA_ICON={trenink:'dumbbell',web:'grid',site:'heart',google:'target',prezentace:'chart',jine:'sparkles'};
-const SUGGESTIONS=[
-  {title:'Zeptat se Oldy: co mu mimo práci bere nejvíc času?',owner:'michal',area:'jine'},
-  {title:'Projít web: co je zastaralé',owner:'spolu',area:'web'},
-  {title:'Vybrat téma dalšího příspěvku',owner:'olda',area:'site'},
-  {title:'Dřep o 2,5 kg víc než minule',owner:'olda',area:'trenink'},
-];
-const areaOptions=selected=>Object.entries(AREAS).map(([id,label])=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
+const areaOptions=(selected,other=true)=>Object.entries(AREAS).filter(([id])=>id!=='trenink'&&(other||id!=='jine')).map(([id,label])=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
 const ownerPill=owner=>`<span class="olda-owner is-${owner}">${OWNERS[owner]}</span>`;
 const ownerRadios=(selected,name='owner')=>`<div class="olda-seg olda-radios" role="radiogroup" aria-label="Kdo">${Object.entries(OWNERS).map(([id,label])=>`<label><input type="radio" name="${name}" value="${id}" ${id===selected?'checked':''}><span>${label}</span></label>`).join('')}</div>`;
 
 function questRow(q,ctx) {
   const done=q.status==='done',late=!done&&q.due&&q.due<ctx.today;
-  const toggle=ctx.canWrite?`<button class="olda-check ${done?'is-done':''}" data-action="olda-quest-done" data-id="${esc(q.id)}" aria-pressed="${done}" aria-label="${done?'Vrátit mezi otevřené':'Splněno'}: ${esc(q.title)}">${done?'★':''}</button>`:`<span class="olda-check ${done?'is-done':''}" aria-hidden="true">${done?'★':''}</span>`;
-  const tools=ctx.canWrite&&!done?`<button class="olda-pin" data-action="olda-quest-agenda" data-id="${esc(q.id)}" aria-pressed="${q.agenda}" aria-label="${q.agenda?'Odebrat z příštího setkání':'Probrat na příštím setkání'}" title="${q.agenda?'Na příštím setkání':'Probrat na příštím setkání'}">${ctx.icon('calendar')}</button><button class="olda-x" data-action="olda-quest-remove" data-id="${esc(q.id)}" aria-label="Smazat quest ${esc(q.title)}">×</button>`:'';
+  const toggle=ctx.canWrite?`<button class="olda-check ${done?'is-done':''}" data-action="olda-quest-done" data-id="${esc(q.id)}" aria-pressed="${done}" aria-label="${done?'Vrátit mezi otevřené':'Splněno'}: ${esc(q.title)}">${done?'★':''}</button>`:`<span class="olda-check ${done?'is-done':''}" aria-hidden="true">${done?'★':'•'}</span>`;
+  const tools=ctx.canWrite&&!done?`<button class="olda-pin" data-action="olda-quest-agenda" data-id="${esc(q.id)}" aria-pressed="${q.agenda}" aria-label="${q.agenda?'Odebrat z příštího setkání':'Probrat na příštím setkání'}" title="${q.agenda?'Na příštím setkání':'Probrat na příštím setkání'}">${ctx.icon('calendar')}</button><button class="olda-x" data-action="olda-quest-remove" data-id="${esc(q.id)}" aria-label="Smazat úkol ${esc(q.title)}">×</button>`:'';
   const meta=[ownerPill(q.owner),`<span class="olda-tag">${AREAS[q.area]}</span>`,q.due?`<span class="olda-due ${late?'is-late':''}">do ${stamp(q.due)}</span>`:'',done&&q.doneAt?`<span class="olda-due">splněno ${stamp(q.doneAt)}</span>`:''].join('');
   return `<li class="olda-quest ${done?'is-done':''}">${toggle}<span class="olda-quest-text"><span>${esc(q.title)}</span><small>${meta}</small>${q.note?`<small class="olda-quest-note">${esc(q.note)}</small>`:''}</span>${tools}</li>`;
 }
@@ -378,16 +377,44 @@ function yearSheet(state,year,today,greeting) {
     <button class="button secondary" popovertarget="olda-year-sheet" popovertargetaction="hide">Zavřít</button></div>`;
 }
 
-function renderSpolu(state,account,ctx) {
-  const today=ctx.today,a=agenda(state,today),lists=questLists(state,today),since=state.settings.trainingHistory?.startDate?.slice(0,4);
-  const year=reviewYear(today),greeting=greetingFor(state,today),lead=greeting||reviewSeason(today);
-  const head=`<div class="olda-hello"><p class="eyebrow">OLDA × MICHAL${since?' · SPOLU OD '+since:''}</p><h1>Naše věci.</h1><p class="olda-hello-sub">Trénink, web a všechno, co spolu táhneme. Na setkání to projdeme bod po bodu.</p></div>`;
-  const yearLead=lead?`<section class="olda-card olda-year-lead">${greeting?`<p class="eyebrow">OD MICHALA</p><blockquote class="olda-wish">${esc(greeting.text)}</blockquote>`:`<p class="eyebrow">KONEC ROKU</p><h2>Co jsme spolu letos zvládli</h2>`}<button class="button primary" popovertarget="olda-year-sheet">Náš rok ${year} ›</button></section>`:'';
+function annual(state,ctx){
+  const today=ctx.today,year=reviewYear(today),greeting=greetingFor(state,today);
+  const draftFrom=today>`${today.slice(0,4)}-12-15`||today.slice(5,7)!=='12'?today:`${today.slice(0,4)}-12-15`;
+  const wish=state.settings.greeting;
+  const greetingEditor=ctx.canWrite?`<details class="olda-greeting-editor"><summary>${wish?'Upravit přání':'Napsat Oldovi přání'}</summary><p class="olda-hint">Ukáže se nahoře na Středě a v roční kartě. Prázdný text přání smaže.</p><form class="olda-form" data-olda-form="greeting"><label class="form-field">Přání<textarea name="text" maxlength="1500" rows="6" placeholder="Oldo, …">${esc(wish?.text)}</textarea></label><label class="form-field">Ukázat od<input type="date" name="from" value="${wish?.from||draftFrom}"></label><label class="form-field">Do<input type="date" name="until" value="${wish?.until||`${Number(draftFrom.slice(0,4))+1}-01-06`}"></label><button type="button" class="button primary" data-action="olda-greeting-save">Uložit přání</button></form></details>`:'';
+  const gifts=`<section class="olda-card"><p class="eyebrow">OD MICHALA</p><nav class="olda-list" aria-label="Od Michala"><button class="olda-row" popovertarget="olda-year-sheet"><span class="olda-row-icon">${ctx.icon('sparkles')}</span><span>Náš rok ${year}<small>Tréninky, rekordy, úkoly a web</small></span><span class="olda-chev">›</span></button><a class="olda-row" href="https://mobilita.itfit.cz/" target="_blank" rel="noopener"><span class="olda-row-icon">${ctx.icon('movement')}</span><span>Atlas mobility<small>Cviky na rozhýbání a hotové sestavy · zdarma</small></span><span class="olda-chev" aria-hidden="true">↗</span></a></nav>${greetingEditor?`<div class="olda-sheet-row">${greetingEditor}</div>`:''}</section>`;
+  const highlights=jointHighlights(state,today);
+  const album=highlights.milestones.filter((m,index)=>index===0||m.number===FIRST_WONDER)
+    .map(m=>milestoneCard(m,state,ctx)).join('');
+  const lists=questLists(state,today),training=[...lists.open,...lists.done].filter(q=>q.area==='trenink');
+  const goals=training.length?`<section class="olda-card"><h2>Tréninkové cíle</h2><ul class="olda-quests">${training.map(q=>questRow(q,ctx)).join('')}</ul></section>`:'';
+  return questOfWeek(state,ctx)+goals+album+gifts+yearSheet(state,year,today,greeting);
+}
 
-  const weekRow=a.week?`<li class="olda-quest is-week"><span class="olda-check is-week" aria-hidden="true">${ctx.icon('calendar')}</span><span class="olda-quest-text"><span>Jak šel týden ${range(a.week.start,a.week.end)}?</span><small><span class="olda-tag">Co říkal Olda</span>${a.week.waiting>1?`<span class="olda-tag">čeká ${a.week.waiting} ${word(a.week.waiting,'týden','týdny','týdnů')}</span>`:''}</small></span></li>`:'';
-  const agendaCard=`<section class="olda-card olda-agenda"><p class="eyebrow">NA ${DAY_ACC[a.weekday].toUpperCase()} ${stamp(a.date)}${a.daysUntil===0?' · DNES':''}${a.total?` · ${a.total} ${word(a.total,'VĚC','VĚCI','VĚCÍ')}`:''}</p>
-    ${a.total?`<ul class="olda-quests">${a.quests.map(q=>questRow(q,ctx)).join('')}${weekRow}</ul>`:'<p class="olda-hint">Na příští setkání zatím nic. Přidej quest níž nebo použij rychlý požadavek.</p>'}
-    ${ctx.canWrite&&a.total?'<button class="button primary olda-walk-start" data-action="olda-walk">Projít spolu</button>':''}</section>`;
+function renderSpolu(state,account,ctx) {
+  const today=ctx.today,lists=digitalWork(state,today);
+  const pinned=new Set(lists.pinned.map(q=>q.id));
+  const section=(title,items,symbol,cls='')=>items.length?`<section class="desk-group ${cls}">
+    <h3>${ctx.icon(symbol)}${esc(title)}<span>${items.length}</span></h3>
+    <ul class="olda-quests">${items.map(q=>questRow(q,ctx)).join('')}</ul></section>`:'';
+  const next=section('Na příští setkání',lists.pinned,'calendar','desk-next');
+  const groups=['web','site','prezentace','google','jine'].map(key=>section(key==='site'?'Instagram a sítě':AREAS[key],lists.open.filter(q=>q.area===key&&!pinned.has(q.id)),AREA_ICON[key])).join('');
+  const head=`<header class="desk-head"><a href="#overview">‹ Zpět na přehled</a>
+    <p class="eyebrow">OLDA × MICHAL &nbsp; / &nbsp; SPOLU</p><h1>Náš digitální prostor</h1>
+    <p>Web, sociální sítě a prezentace</p></header>`;
+  const author=ctx.member?'olda':'michal';
+  const draft=document.querySelector('.desk-note[data-author="'+author+'"]');
+  const noteRow=n=>`<article class="desk-message"><header><b>${OWNERS[n.author]}</b><span>${n.area==='jine'?'':AREAS[n.area]+' · '}${stamp(n.date)} ${n.date.slice(0,4)}</span>
+    ${n.author===author?`<button class="olda-link" data-action="olda-remove-note" data-id="${esc(n.id)}" aria-label="Odebrat vlastní poznámku">Odebrat</button>`:''}</header><p>${esc(n.text)}</p></article>`;
+  const notes=`<section class="olda-card desk-notes"><h2>Poznámky</h2>
+    <form class="olda-form desk-note" data-author="${author}">
+      <label for="desk-text">Vzkaz pro ${ctx.member?'Michala':'Oldu'}</label>
+      <textarea id="desk-text" name="text" rows="3" maxlength="1000" required placeholder="Co tě napadlo?">${esc(draft?.elements.text.value)}</textarea>
+      <div><select name="area" aria-label="Téma poznámky"><option value="jine">Obecně</option>${areaOptions(draft?.elements.area.value||'jine',false)}</select>
+      <button type="button" class="button primary" data-action="olda-post">Přidat poznámku</button></div>
+    </form>
+    <div aria-live="polite">${lists.notes.slice(0,4).map(noteRow).join('')}</div>
+    ${lists.notes.length>4?`<details><summary>Starší poznámky (${lists.notes.length-4})</summary>${lists.notes.slice(4).map(noteRow).join('')}</details>`:''}</section>`;
 
   const sheet=(id,title,hint,fields,kind)=>`<div id="olda-req-${id}" class="olda-sheet" popover><p class="eyebrow">OLDA POTŘEBUJE</p><h2>${title}</h2><p class="olda-hint">${hint}</p><form class="olda-form" data-olda-form="${kind}">${fields}<button type="button" class="button primary" data-action="olda-request" data-kind="${kind}">Zapsat pro Michala</button></form><button class="button secondary" popovertarget="olda-req-${id}" popovertargetaction="hide">Zavřít</button></div>`;
   const requests=ctx.canWrite?`<section class="olda-requests" aria-label="Rychlé požadavky"><p class="eyebrow">OLDA POTŘEBUJE</p><div class="olda-req-grid">
@@ -398,14 +425,14 @@ function renderSpolu(state,account,ctx) {
     ${sheet('idea','Nápad na příspěvek','Stačí jedna věta. Michal z ní udělá článek na web a příspěvky na sítě.',`<label class="form-field">O čem to má být<textarea name="text" maxlength="300" rows="3" placeholder="Např. proč chodit i v zimě ven"></textarea></label>`,'idea')}
     ${sheet('deck','Prezentace','Téma a termín. Michal připraví podklady na šabloně.',`<label class="form-field">Téma<input name="topic" maxlength="120" placeholder="Např. přednáška pro seniory"></label><label class="form-field">Kdy je potřeba<input type="date" name="due" min="${today}"></label>`,'deck')}</section>`:'';
 
-  const others=lists.open.filter(q=>!a.quests.includes(q));
-  const addForm=ctx.canWrite?`<form class="olda-form olda-quest-add" data-olda-form="quest"><input name="title" maxlength="140" placeholder="Nový quest, třeba Dřep 25 kg × 10" aria-label="Nový quest"><div class="olda-quest-opts">${ownerRadios('spolu')}<select name="area" aria-label="Oblast">${areaOptions('trenink')}</select><label class="olda-inline-check"><input type="checkbox" name="agenda" checked>Na příští setkání</label><button class="button secondary" type="button" data-action="olda-quest-add">Přidat</button></div></form>`:'';
-  const suggestions=ctx.canWrite&&!lists.open.length&&!lists.done.length?`<p class="olda-hint">Pro začátek třeba:</p><div class="olda-quick">${SUGGESTIONS.map((s,i)=>`<button type="button" class="olda-chip-btn" data-action="olda-quest-suggest" data-index="${i}">+ ${esc(s.title)}</button>`).join('')}</div>`:'';
-  const questCard=`<section class="olda-card olda-quest-card"><div class="olda-card-head"><h2>Questy</h2><span class="olda-badge">★ ${lists.done.length} splněno</span></div>${addForm}${suggestions}
-    ${others.length?`<p class="eyebrow">DALŠÍ OTEVŘENÉ · ${others.length}</p><ul class="olda-quests">${others.map(q=>questRow(q,ctx)).join('')}</ul>`:lists.open.length?'<p class="olda-hint">Všechny otevřené questy jsou na příští setkání.</p>':''}
-    ${lists.done.length?`<details class="olda-done-list"><summary>Splněno ★ ${lists.done.length}</summary><ul class="olda-quests">${lists.done.slice(0,80).map(q=>questRow(q,ctx)).join('')}</ul></details>`:''}</section>`;
+  const addForm=ctx.canWrite?`<form class="olda-form olda-quest-add" data-olda-form="quest"><input name="title" maxlength="140" placeholder="Přidat nový úkol" aria-label="Nový úkol"><div class="olda-quest-opts">${ownerRadios('spolu')}<select name="area" aria-label="Oblast">${areaOptions('web')}</select><label class="olda-inline-check"><input type="checkbox" name="agenda" checked>Na příští setkání</label><button class="button secondary" type="button" data-action="olda-quest-add">Přidat</button></div></form>`:'';
+  const tasks=`<section class="olda-card desk-tasks"><div class="olda-card-head"><h2>Na čem pracujeme</h2>
+    ${ctx.canWrite&&next?'<button class="button secondary" data-action="olda-walk">Projít spolu</button>':''}</div>
+    ${next}${groups}${!lists.open.length?'<p class="olda-hint">Pro tuto chvíli máme hotovo.</p>':''}
+    ${lists.done.length?`<details><summary>Dokončeno (${lists.done.length})</summary><ul class="olda-quests">${lists.done.map(q=>questRow(q,ctx)).join('')}</ul></details>`:''}
+    ${addForm}</section>`;
 
-  const links=state.settings.collabLinks||[],last=lastLogByArea(state),log=[...(state.settings.workLog||[])].reverse();
+  const links=(state.settings.collabLinks||[]).filter(link=>link.area!=='trenink'),last=lastLogByArea(state),log=[...(state.settings.workLog||[])].filter(item=>item.area!=='trenink').reverse();
   const linkRows=links.map(link=>{
     const recent=last.get(link.area),sub=recent?`${esc(recent.text)} · ${stamp(recent.date)}`:esc(link.note||AREAS[link.area]);
     const inner=`<span class="olda-row-icon">${ctx.icon(AREA_ICON[link.area])}</span><span>${esc(link.label)}<small>${sub}</small></span>`;
@@ -414,20 +441,12 @@ function renderSpolu(state,account,ctx) {
   const logList=items=>`<ul class="olda-log">${items.map(item=>`<li><span class="olda-when">${stamp(item.date)}${item.date.slice(0,4)!==today.slice(0,4)?item.date.slice(0,4):''}</span><span class="olda-tag">${AREAS[item.area]}</span><span>${esc(item.text)}</span>${ctx.canWrite?`<button class="olda-x" data-action="olda-log-remove" data-id="${esc(item.id)}" aria-label="Smazat záznam">×</button>`:''}</li>`).join('')}</ul>`;
   const linkEditor=ctx.canWrite?`<details class="olda-links-editor"><summary>Upravit odkazy</summary><p class="olda-hint">Jen veřejné adresy. Hesla a přístupy sem nepatří.</p>${links.length?`<ul class="olda-log">${links.map(link=>`<li><span>${esc(link.label)}</span><span class="olda-tag">${AREAS[link.area]}</span><button class="olda-x" data-action="olda-link-remove" data-id="${esc(link.id)}" aria-label="Odebrat ${esc(link.label)}">×</button></li>`).join('')}</ul>`:''}<form class="olda-form" data-olda-form="link"><label class="form-field">Název<input name="label" maxlength="60" placeholder="Např. Web ordinace"></label><label class="form-field">Oblast<select name="area">${areaOptions('web')}</select></label><label class="form-field">Adresa (nepovinná)<input name="url" type="url" maxlength="300" placeholder="https://"></label><label class="form-field">Popis<input name="note" maxlength="140" placeholder="Např. Instagram a Facebook"></label><button type="button" class="button primary" data-action="olda-link-add">Přidat odkaz</button></form></details>`:'';
   const logEditor=ctx.canWrite?`<details class="olda-log-editor"><summary>Zapsat údržbu</summary><form class="olda-form" data-olda-form="log"><label class="form-field">Den<input type="date" name="date" value="${today}" max="${today}"></label><label class="form-field">Oblast<select name="area">${areaOptions('web')}</select></label><label class="form-field">Co se udělalo<input name="text" maxlength="200" placeholder="Např. aktualizace a záloha webu"></label><button type="button" class="button primary" data-action="olda-log-add">Zapsat</button></form>${log.length?logList(log.slice(0,12)):''}</details>`:'';
-  const digital=`<section class="olda-card olda-digital"><div class="olda-card-head"><h2>Tvoje digitální věci</h2></div>
-    ${linkRows?`<nav class="olda-list" aria-label="Oldovy digitální věci">${linkRows}</nav>`:`<p class="olda-hint">${ctx.canWrite?'Přidej web, sítě a Google profil. Olda pak všechno najde na jednom místě.':'Michal sem doplní web, sítě a Google profil.'}</p>`}
+  const digital=`<section class="olda-card olda-digital"><div class="olda-card-head"><h2>Odkazy a údržba</h2></div>
+    ${linkRows?`<nav class="olda-list" aria-label="Společné odkazy">${linkRows}</nav>`:`<p class="olda-hint">${ctx.canWrite?'Přidej web, sítě a Google profil. Olda pak všechno najde na jednom místě.':'Michal sem doplní web, sítě a Google profil.'}</p>`}
     ${log.length?`<p class="eyebrow">CO MICHAL NAPOSLEDY UDĚLAL</p>${logList(log.slice(0,4))}`:''}
     ${ctx.canWrite?`<div class="olda-sheet-row">${logEditor}${linkEditor}</div>`:''}</section>`;
 
-  const draftFrom=today>`${today.slice(0,4)}-12-15`||today.slice(5,7)!=='12'?today:`${today.slice(0,4)}-12-15`;
-  const wish=state.settings.greeting;
-  const greetingEditor=ctx.canWrite?`<details class="olda-greeting-editor"><summary>${wish?'Upravit přání':'Napsat Oldovi přání'}</summary><p class="olda-hint">Ukáže se nahoře na Středě a v roční kartě. Prázdný text přání smaže.</p><form class="olda-form" data-olda-form="greeting"><label class="form-field">Přání<textarea name="text" maxlength="1500" rows="6" placeholder="Oldo, …">${esc(wish?.text)}</textarea></label><label class="form-field">Ukázat od<input type="date" name="from" value="${wish?.from||draftFrom}"></label><label class="form-field">Do<input type="date" name="until" value="${wish?.until||`${Number(draftFrom.slice(0,4))+1}-01-06`}"></label><button type="button" class="button primary" data-action="olda-greeting-save">Uložit přání</button></form></details>`:'';
-  const gifts=`<section class="olda-card"><p class="eyebrow">OD MICHALA</p><nav class="olda-list" aria-label="Od Michala">${lead?'':`<button class="olda-row" popovertarget="olda-year-sheet"><span class="olda-row-icon">${ctx.icon('sparkles')}</span><span>Náš rok ${year}<small>Tréninky, rekordy, questy a web</small></span><span class="olda-chev">›</span></button>`}<a class="olda-row" href="https://mobilita.itfit.cz/" target="_blank" rel="noopener"><span class="olda-row-icon">${ctx.icon('movement')}</span><span>Atlas mobility<small>Cviky na rozhýbání a hotové sestavy · zdarma</small></span><span class="olda-chev" aria-hidden="true">↗</span></a></nav>${greetingEditor?`<div class="olda-sheet-row">${greetingEditor}</div>`:''}</section>`;
-
-  const highlights=jointHighlights(state,today);
-  const album=highlights.milestones.filter((m,index)=>index===0||m.number===FIRST_WONDER)
-    .map(m=>milestoneCard(m,state,ctx)).join('');
-  return head+album+yearLead+`<div class="olda-columns">${questOfWeek(state,ctx)}${agendaCard}${requests}${questCard}${digital}${gifts}</div>`+yearSheet(state,year,today,greeting)+lockNote(ctx);
+  return `<div class="digital-page">${head}<div class="desk-layout">${tasks}<div class="desk-side">${notes}${links.length||log.length||ctx.canWrite?digital:''}</div></div>${requests}</div>`;
 }
 
 // --- Projít spolu (dialog) ----------------------------------------------------------------------
@@ -439,8 +458,7 @@ let walkSteps=[],walkIndex=0,walkDone=0;
 
 function openWalk() {
   if(!api.canWrite()){api.notify('Zápis odemkneš tlačítkem „Jen čtení“ nahoře.',true);return;}
-  const a=agenda(api.getState(),localDate());
-  walkSteps=[...(a.week?[{type:'week',start:a.week.start}]:[]),...a.quests.map(q=>({type:'quest',id:q.id}))];
+  walkSteps=digitalWork(api.getState(),localDate()).pinned.map(q=>({type:'quest',id:q.id}));
   walkIndex=0;walkDone=0;renderWalk();walk.showModal();
 }
 function renderWalk() {
@@ -452,13 +470,9 @@ function renderWalk() {
     if(!q||q.status!=='open'){walkIndex++;renderWalk();return;}
     body=`<p class="eyebrow">${walkIndex+1} Z ${walkSteps.length} · ${AREAS[q.area].toUpperCase()}</p><h2 class="olda-walk-title">${esc(q.title)}</h2><p class="olda-walk-meta">${ownerPill(q.owner)}${q.due?`<span class="olda-due ${q.due<today?'is-late':''}">do ${stamp(q.due)}</span>`:''}</p>${q.note?`<p class="olda-said">${esc(q.note)}</p>`:''}`;
     foot=`<div class="olda-walk-choices"><button class="button primary" data-action="olda-walk-step" data-move="done">Hotovo ★</button><button class="button secondary" data-action="olda-walk-step" data-move="later">Příště</button><button class="button secondary" data-action="olda-walk-step" data-move="someday">Až někdy</button><button class="olda-link" data-action="olda-walk-step" data-move="drop">Zahodit</button></div>`;
-  } else if(step?.type==='week') {
-    const week=weekSummary(state,step.start,today,weekGoal(state.settings,today));
-    body=`<p class="eyebrow">${walkIndex+1} Z ${walkSteps.length} · CO ŘÍKAL OLDA</p><h2 class="olda-walk-title">Jak šel týden ${range(week.start,week.end)}?</h2>${tally(week,{canWrite:true},{title:false})}`;
-    foot=`<button class="button primary" data-action="olda-walk-step" data-move="next">Další ›</button>`;
   } else {
-    const left=agenda(state,today).quests.length;
-    body=`<p class="eyebrow">HOTOVO</p><h2 class="olda-walk-title">${walkDone?`${walkDone} ${word(walkDone,'quest splněn','questy splněny','questů splněno')} ★`:'Prošli jsme to.'}</h2><p class="olda-hint">Na příští setkání ${left?`${word(left,'zůstává','zůstávají','zůstává')} ${left} ${word(left,'věc','věci','věcí')}`:'zatím nic nezůstává'}.</p><form class="olda-form" data-olda-form="walk-add"><label class="form-field">Co do příště?<input name="title" maxlength="140" placeholder="Např. 2× sám: dřep a přítahy"></label>${ownerRadios('olda','walk-owner')}<button type="button" class="button secondary" data-action="olda-walk-add">Přidat na příště</button></form>`;
+    const left=digitalWork(state,today).pinned.length;
+    body=`<p class="eyebrow">HOTOVO</p><h2 class="olda-walk-title">${walkDone?`${walkDone} ${word(walkDone,'úkol splněn','úkoly splněny','úkolů splněno')} ★`:'Prošli jsme to.'}</h2><p class="olda-hint">Na příští setkání ${left?`${word(left,'zůstává','zůstávají','zůstává')} ${left} ${word(left,'věc','věci','věcí')}`:'zatím nic nezůstává'}.</p><form class="olda-form" data-olda-form="walk-add"><label class="form-field">Co do příště?<input name="title" maxlength="140" placeholder="Např. vybrat téma videa"></label>${ownerRadios('spolu','walk-owner')}<button type="button" class="button secondary" data-action="olda-walk-add">Přidat na příště</button></form>`;
     foot=`<button class="button primary" data-action="olda-walk-close">Zavřít</button>`;
   }
   walk.innerHTML=`<div class="olda-session-form"><header class="olda-session-head"><div><p class="eyebrow">PROJÍT SPOLU</p>${progress}</div><button type="button" class="olda-round" data-action="olda-walk-close" aria-label="Zavřít">×</button></header><div class="olda-session-body olda-walk-body">${body}</div><footer class="olda-session-foot">${foot}</footer></div>`;
@@ -572,15 +586,15 @@ function renderComposer() {
   const frequent=exerciseTimeline(state.entries,{today}).sort((a,b)=>b.sessions.length-a.sessions.length).filter(item=>!used.has(item.key)).slice(0,8);
   dialog.innerHTML=`<form class="olda-session-form"><header class="olda-session-head"><div><p class="eyebrow">${DAY_NAME[weekdayOf(draft.date)].toUpperCase()} ${stamp(draft.date)}${draft.date===today?' · DNES':''}</p><h2 id="olda-session-title">${draft.together?(ordinal?`Společný trénink #${ordinal}`:!draft.id&&draft.date>=(m.last?.date||'')?`Společný trénink #${m.next}`:'Společný trénink'):'Trénink bez Michala'}</h2></div><button type="button" class="olda-round" data-olda="close" aria-label="Zavřít">×</button></header>
     <div class="olda-session-body"><div class="olda-session-meta">${quickSolo?'<span class="olda-tag">Účast potvrzená</span>':`<div class="olda-seg" role="group" aria-label="S kým"><button type="button" data-olda="together" data-value="1" aria-pressed="${draft.together}">S Michalem</button><button type="button" data-olda="together" data-value="0" aria-pressed="${!draft.together}">Sám</button></div>`}<label class="olda-date">Den<input type="date" ${quickSolo?'disabled':''} data-olda-field="date" value="${draft.date}" max="${today}"></label></div>
-    ${draft.together?'':`<div class="session-checks legend-choice"><label><input type="checkbox" data-session-check="legendGym" ${draft.legendGym?'checked':''}><span>Legend Gym</span></label><small>Pro propojení se Sílou. U cviků na jednu stranu zadej součet za obě.</small></div>`}
-    <div class="session-checks" role="group" aria-label="Součást tréninku">${[['didMobility','Mobilita'],['didYtwl','YTWL']].map(([key,title])=>`<label><input type="checkbox" data-session-check="${key}" ${draft[key]?'checked':''}><span>${title}</span></label>`).join('')}</div>
+    ${quickSolo||draft.together?'':`<div class="session-checks legend-choice"><label><input type="checkbox" data-session-check="legendGym" ${draft.legendGym?'checked':''}><span>Legend Gym</span></label><small>Pro propojení se Sílou. U cviků na jednu stranu zadej součet za obě.</small></div>`}
+    ${quickSolo?'':`<div class="session-checks" role="group" aria-label="Součást tréninku">${[['didMobility','Mobilita'],['didYtwl','YTWL']].map(([key,title])=>`<label><input type="checkbox" data-session-check="${key}" ${draft[key]?'checked':''}><span>${title}</span></label>`).join('')}</div>`}
     ${isMilestone?photoField(number,photoFile,draft.photoId):''}
     ${template?.groups.length?`<button type="button" class="olda-template" data-olda="template"><b>↺ ${template.together?(draft.together?'Zopakovat minulý společný trénink':'Převzít cviky ze společného tréninku'):'Převzít minulý samostatný trénink'}</b><small>${DAY_SHORT[weekdayOf(template.date)]} ${stamp(template.date)} · ${template.groups.map(g=>esc(g.name)).slice(0,4).join(', ')}${template.groups.length>4?'…':''}</small></button>`:''}
     <span class="order-status" role="status" aria-live="polite"></span><div class="olda-ex-list">${draft.groups.map(exerciseCard).join('')}</div>
     ${pickerField()}
     ${frequent.length?`<div class="olda-quick">${frequent.map(item=>`<button type="button" class="olda-chip-btn" data-olda="add-name" data-name="${esc(item.name)}">+ ${esc(item.name)}</button>`).join('')}</div>`:''}
-    <fieldset class="olda-energy"><legend>Jak se Olda cítil</legend>${[1,2,3,4,5].map(n=>`<button type="button" data-olda="energy" data-value="${n}" aria-pressed="${draft.energy===n}"><b>${'●'.repeat(n)}</b><span>${ENERGY[n]}</span></button>`).join('')}</fieldset>
-    <label class="olda-note-field">${isMilestone?`Vzkaz k ${number}. tréninku`:'Poznámka'}<textarea data-olda-field="note" maxlength="4000" rows="3" placeholder="Co jsme řešili, co šlo dobře, na co příště">${esc(draft.note)}</textarea></label>
+    ${quickSolo?'':`<fieldset class="olda-energy"><legend>Jak se Olda cítil</legend>${[1,2,3,4,5].map(n=>`<button type="button" data-olda="energy" data-value="${n}" aria-pressed="${draft.energy===n}"><b>${'●'.repeat(n)}</b><span>${ENERGY[n]}</span></button>`).join('')}</fieldset>
+    <label class="olda-note-field">${isMilestone?`Vzkaz k ${number}. tréninku`:'Poznámka'}<textarea data-olda-field="note" maxlength="4000" rows="3" placeholder="Co jsme řešili, co šlo dobře, na co příště">${esc(draft.note)}</textarea></label>`}
     <p class="olda-mini-link">Na rozcvičení nebo protažení: <a href="https://mobilita.itfit.cz/" target="_blank" rel="noopener">Atlas mobility ↗</a></p>
     <p class="inline-error" id="olda-session-error" role="alert"></p></div>
     <footer class="olda-session-foot"><button type="button" class="button secondary" data-olda="close">Zrušit</button><button type="button" class="button primary" data-olda="save" id="olda-session-save">${saveLabel()}</button></footer></form>`;
@@ -605,7 +619,7 @@ function openSession({id=null,together=true,soloOnly=false,repeat=false}={}) {
     entry=state.entries.filter(item=>isTraining(item)&&item.date===date&&(item.together===true)===together).at(-1)||null;
     if(!entry)draft={id:null,date,together,groups:[],energy:null,note:''};
   }
-  if(quickSolo&&(!entry||entry.together||!isTraining(entry)))return;
+  if(quickSolo&&((account.diary.mode==='owner'&&!editableSolo(entry))||!entry||entry.together||!isTraining(entry)))return;
   photoFile=null;
   if(entry)draft={id:entry.id,date:entry.date,legendGym:entry.legendGym??legendPlace(entry.title),didMobility:!!entry.didMobility,didYtwl:!!entry.didYtwl,photoId:entry.photoId,together:entry.together===true,groups:sessionGroups(entry).filter(g=>g.name).map(g=>({name:g.name,pattern:g.pattern,rows:g.rows.map(editableRow)})),energy:entry.energy??null,note:entry.note||''};
   dirty=false;refreshPrevious();renderComposer();dialog.showModal();
@@ -642,7 +656,7 @@ async function saveComposer(button) {
       draft.photoId=id;photoFile=null;
     }
     await api.persist(current=>{
-      if(quickSolo&&!current.entries.some(e=>e.id===draft.id&&isTraining(e)&&!e.together&&!draft.together&&e.date===draft.date))throw new Error('Zápis se změnil. Otevři trénink znovu.');
+      if(quickSolo&&!current.entries.some(e=>e.id===draft.id&&(api.getAccount().diary?.mode!=='owner'||editableSolo(e))&&isTraining(e)&&!e.together&&!draft.together&&e.date===draft.date))throw new Error('Zápis se změnil. Otevři trénink znovu.');
       const result=saveSession(current,draft,localDate());saved=result.entry;return result.state;
     },{quick:quickSolo});
     offerId=null;
@@ -652,7 +666,7 @@ async function saveComposer(button) {
     if(showCelebration)document.querySelector('.olda-hero.is-celebrating')?.scrollIntoView({block:'start'});
     const found=records?say(` · ${records} ${word(records,'rekord','rekordy','rekordů')} ★`,` · Vyzkoumáno: ${records} ${word(records,'rekord','rekordy','rekordů')} ★`):'';
     const wonder=medieval()&&raisesWonder(ordinal)?' · ✦ Div světa postaven!':'';
-    api.notify(`${saved.together?`Zapsáno: společný trénink${ordinal?' #'+ordinal:''}`:'Zapsáno: Olda trénoval sám'}${found}${wonder}`);
+    api.notify(quickSolo&&api.getAccount().diary?.mode==='owner'?'Tvoje cviky jsou uložené.':`${saved.together?`Zapsáno: společný trénink${ordinal?' #'+ordinal:''}`:'Zapsáno: Olda trénoval sám'}${found}${wonder}`);
   }catch(problem){error.textContent=problem.message;button.disabled=false;}
 }
 
@@ -713,12 +727,39 @@ document.addEventListener('submit',event=>{
 
 // Free text about a week is saved when the field is left.
 document.addEventListener('change',async event=>{
+  if(event.target.matches?.('[data-legend-day]')){memberDay=event.target.value;api.render();return;}
   const el=event.target;if(!el.matches?.('[data-olda-said]')||!api)return;
   try{await api.persist(current=>answerWeek(current,el.dataset.oldaSaid,{said:el.value},localDate()));if(el.closest('.olda-ask'))askWeek=el.dataset.oldaSaid;api.notify('Uloženo k týdnu '+stamp(el.dataset.oldaSaid)+'.');api.render();}catch(error){api.notify(error.message,true);}
 });
 
 const actions={
   ...legendActions(()=>api),
+  'olda-attend':async element=>{
+    const {date,answer}=element.dataset;
+    if(api.getAccount().diary?.mode!=='owner')return;
+    element.disabled=true;
+    try{
+      await api.persist(current=>answerAttendance(current,date,answer,localDate()),{quick:true});
+      memberDay=date;api.render();
+      api.notify(answer==='yes'?'Hotovo, účast je zapsaná.':answer==='no'?'Tentokrát ne. Trénink se nepočítá.':'Odpověď je zrušená.');
+    }finally{element.disabled=false;}
+  },
+  'olda-post':async element=>{
+    const form=element.closest('form'),{text,area}=formValues(element),mode=api.getAccount().diary?.mode;
+    if(!text.trim()){form.elements.text.focus();api.notify('Nejdřív napiš poznámku.',true);return;}
+    element.disabled=true;
+    try{
+      await api.persist(current=>addCollabNote(current,{text,area},mode),{quick:true});
+      form.elements.text.value='';form.elements.area.value='jine';
+      api.render();api.notify('Poznámka je uložená.');
+    }finally{element.disabled=false;}
+  },
+  'olda-remove-note':async element=>{
+    const mode=api.getAccount().diary?.mode;
+    if(!confirm('Odebrat tuto poznámku pro oba?'))return;
+    await api.persist(current=>removeCollabNote(current,element.dataset.id,mode),{quick:true});
+    api.render();api.notify('Poznámka je odebraná.');
+  },
   'olda-extra':async element=>openSession({id:element.dataset.id,together:false,soloOnly:true,repeat:element.dataset.repeat==='yes'}),
   'olda-enough':async()=>{offerId=null;api.render();},
   'olda-session':async element=>openSession({id:element.dataset.id||null,together:element.dataset.mode!=='solo'}),
@@ -816,20 +857,16 @@ const actions={
   'olda-walk-add':async element=>{
     const {title,'walk-owner':owner}=formValues(element);
     if(!String(title||'').trim()){api.notify('Napiš, co má být do příště.',true);return;}
-    await api.persist(current=>addQuest(current,{title,owner:owner||'olda',area:'trenink',agenda:true},localDate()).state);
+    await api.persist(current=>addQuest(current,{title,owner:owner||'spolu',area:'jine',agenda:true},localDate()).state);
     renderWalk();api.render();api.notify('Přidáno na příští setkání.');
   },
   'olda-walk-close':async()=>{walk.close();api.render();},
   'olda-quest-add':async element=>{
     const {title,owner,area,agenda:onAgenda}=formValues(element);
-    if(!String(title||'').trim()){api.notify('Napiš název questu.',true);return;}
+    if(!String(title||'').trim()){api.notify('Napiš název úkolu.',true);return;}
     await api.persist(current=>addQuest(current,{title,owner,area,agenda:onAgenda==='on'},localDate()).state);
-    api.render();api.notify(onAgenda==='on'?'Quest je na příštím setkání.':'Quest je v seznamu.');
+    api.render();api.notify(onAgenda==='on'?'Úkol je na příštím setkání.':'Úkol je v seznamu.');
     document.querySelector('.olda-quest-add input[name="title"]')?.focus();
-  },
-  'olda-quest-suggest':async element=>{
-    const s=SUGGESTIONS[Number(element.dataset.index)];if(!s)return;
-    await api.persist(current=>addQuest(current,{...s,agenda:true},localDate()).state);api.render();
   },
   'olda-quest-done':async element=>{
     const q=(api.getState().settings.quests||[]).find(item=>item.id===element.dataset.id);if(!q)return;
@@ -843,7 +880,7 @@ const actions={
   },
   'olda-quest-remove':async element=>{
     const q=(api.getState().settings.quests||[]).find(item=>item.id===element.dataset.id);
-    if(!q||!confirm(`Smazat quest „${q.title}“?`))return;
+    if(!q||!confirm(`Smazat úkol „${q.title}“?`))return;
     await api.persist(current=>removeQuest(current,q.id));api.render();
   },
   'olda-request':async element=>{
@@ -893,11 +930,15 @@ window.ITFIT_ORIGINAL={
   actions,
   connect(value){api=value;},
   overview(state,account) {
-    presentationRequested=false;offerId=null;
+    presentationRequested=false;offerId=null;memberDay=null;
     return privateWelcome(account);
   },
   more(state,account,ctx) {
     const item=(href,symbol,title,text)=>`<a class="olda-row" href="${href}"><span class="olda-row-icon">${ctx.icon(symbol)}</span><span>${title}<small>${text}</small></span><span class="olda-chev">›</span></a>`;
+    if(account.diary?.mode==='owner')return `<div class="olda-hello"><p class="eyebrow">MŮJ DENÍK</p><h1>Více</h1></div>
+      <nav class="olda-list" aria-label="Deník">${item('#chronicle','image','Kronika','Fotky a společné milníky')}${item('#diary','book','Všechny zápisy','Aktivity podle data')}${item('#together','sparkles','Spolu','Náš digitální prostor')}</nav>
+      ${legendCard(api,account)}
+      <nav class="olda-list" aria-label="Účet a aplikace"><button class="olda-row" data-action="install-app"><span class="olda-row-icon">${ctx.icon('download')}</span>Přidat na plochu mobilu</button><button class="olda-row" data-action="logout-account"><span class="olda-row-icon">${ctx.icon('shield')}</span>Odhlásit se</button></nav>`;
     return `<div class="olda-hello"><p class="eyebrow">NASTAVENÍ A NÁSTROJE</p><h1>Více</h1></div>
       ${legendCard(api,account)}
       <nav class="olda-list" aria-label="Deník">${item('#diary','book','Všechny zápisy','Každý pohyb podle data, kardio, kolo, chůze')}${item('#chronicle','image','Kronika','Každý desátý společný trénink, fotky a další vzpomínky')}</nav>
@@ -915,7 +956,7 @@ document.querySelector('#toast').className='toast hidden';
 // One clear switch replaces the old arrow: signed in = toggle shared writing, signed out = log in.
 document.addEventListener('click',event=>{
   const entry=event.target.closest('.coach-entry');
-  if(entry&&document.querySelector('#account-profile').dataset.signedIn==='true') {
+  if(entry&&api.getAccount().diary?.mode==='coach'&&document.querySelector('#account-profile').dataset.signedIn==='true') {
     event.stopImmediatePropagation();document.body.classList.toggle('olda-editing');
     window.dispatchEvent(new Event('olda-editing'));
   }

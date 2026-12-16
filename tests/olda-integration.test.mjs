@@ -60,6 +60,14 @@ test('two actual origins share the same owner diary and photo; coach delegation 
   assert.deepEqual(new Uint8Array(await (await request('https://moje.test','/api/photos/shared-photo',{user:owner})).arrayBuffer()),png);
   assert.equal((await request('https://moje.test','/api/photos/shared-photo',{user:stranger})).status,404);
   const ownCoach=await (await request('https://moje.test','/api/diary',{user:coach})).json();assert.equal(ownCoach.state.entries.length,0);
+  const note={id:'note-sample',date:'2026-01-02',at:10,author:'olda',area:'web',text:'Nápad na web'};
+  const writeNotes=(user,revision,collabNotes)=>request('https://olda.test','/api/diary',{user,method:'PUT',data:{revision,state:{...back.state,settings:{...back.state.settings,collabNotes}}}});
+  assert.equal((await writeNotes(coach,2,[note])).status,403);
+  assert.equal((await writeNotes(owner,2,[note])).status,200);
+  assert.equal((await writeNotes(coach,3,[])).status,403);
+  assert.equal((await writeNotes(coach,3,[{...note,text:'Změněno'}])).status,403);
+  assert.equal((await writeNotes(coach,3,[note,{...note,id:'note-reply',author:'michal',text:'Vyřešeno'}])).status,200);
+  assert.equal((await writeNotes(owner,4,[note])).status,403);
   await db.prepare('DELETE FROM diary_links WHERE id=?').bind('olda').run();assert.equal((await request('https://olda.test','/api/diary',{user:coach})).status,403);
   assert.equal((await request('https://moje.test','/api/diary',{user:owner})).status,200);
 });
