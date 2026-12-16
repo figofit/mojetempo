@@ -11,7 +11,7 @@ function match(entries,slot,date){return entries.find(e=>e.id===recordId(slot,da
 export function advanceRoutineReference(reference,previousDay,today=localDate()) {
   return previousDay&&planWeekDates(reference)[0]===planWeekDates(previousDay)[0]?new Date(today+'T12:00:00'):reference;
 }
-const simpleEntry=(entry,id,title)=>entry.id===id&&entry.title===title&&!entry.note&&!entry.duration&&!entry.steps&&!entry.distance&&!entry.elevation&&!entry.photoId&&!entry.location&&!entry.workout&&!entry.exerciseDetails?.length&&!entry.mobilityExercises?.length&&entry.energy==null&&entry.mood==null&&!Object.keys(entry.values||{}).length;
+const simpleEntry=(entry,id,title)=>entry.id===id&&entry.title===title&&!entry.note&&!entry.didMobility&&!entry.didYtwl&&!entry.duration&&!entry.steps&&!entry.distance&&!entry.elevation&&!entry.photoId&&!entry.location&&!entry.workout&&!entry.exerciseDetails?.length&&!entry.mobilityExercises?.length&&entry.energy==null&&entry.mood==null&&!Object.keys(entry.values||{}).length;
 
 export function trainingRoutineWeek(state,reference=new Date(),today=localDate()) {
   const {trainingRoutine,trainingSkips}=personalSettings(state.settings);

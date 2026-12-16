@@ -54,7 +54,17 @@ Zápis tréninku (`saveSession`) ukládá běžné `workout.exercises` řádky `
 
 Výjimka z 5. 12. 2026: nasadila se jen `olda.itfit.cz` (projekt `olda-itfit`) skriptem mimo repozitář. `moje.itfit.cz` zůstalo na původním nasazení, což skript ověřil podle ID nasazení. Dokud nová verze nedorazí i na `moje.itfit.cz`, upravuje se Oldův deník jen na `olda.itfit.cz`.
 
-Push do `main` spustí `scripts/cloudflare_build.mjs`. Ten nasadí obě adresy z commitnutého kódu; Oldu přeskočí jen commit s trailerem `ITFIT-Deploy: strength-gateway`. Nová verze klienta Olda proto musí být v commitu dřív, než se do `main` pushne cokoli jiného, jinak se `olda.itfit.cz` vrátí na starší verzi.
+Push do `main` spustí `scripts/cloudflare_build.mjs`. Běžný commit nasadí obě aplikace. Poslední samostatný odstavec zprávy `ITFIT-Deploy: olda` vybere pouze stávající projekt Oldy. Trailer `ITFIT-Deploy: strength-gateway` vybírá druhý projekt.
+
+### Soukromý deník a zápis
+
+Bez účtu s přístupem je vidět jen uvítání. Fotografie, věnování i záznamy se načítají po ověření vlastníka nebo propojeného trenéra. Při aktualizaci klient vyřadí starou veřejnou kopii v tomto prohlížeči a zachová offline data účtů.
+
+- Cviky lze přesouvat za úchyt, šipkami nebo z klávesnice. Přesun zachová všechny série. Volitelné příznaky `didMobility` a `didYtwl` platí pro celý trénink.
+- Účast „Byl jsem“ je hotový samostatný zápis. Doplnění cviků upraví stejný záznam. Pokud chybí vlastní sestava, lze převzít jen názvy ze společného tréninku.
+- Přehled srovná nejtěžší sérii s posledním měřením daného cviku. Historické záznamy bez údajů a první změřený výkon nezakládají rekord.
+- Po pauze aspoň 21 dní je návrat vidět sedm dní od společného tréninku. U čísla 150 se v záložce Spolu natrvalo zobrazí vzpomínka s volitelnou fotkou a vzkazem z poznámky tréninku.
+- Pro ukázku lze spustit místní náhled s proměnnou `OLDA_PREVIEW` nastavenou na `return` nebo `wonder`. Oslava se zobrazí po uložení společného tréninku v ukázkovém deníku.
 
 **Kontroly:** `tests/week-log.test.mjs` ověřuje validaci a slučování, počítání týdnů, výchozí cíl, navázání pořadí na #131, rekordy a zápis bez zdvojení.
 

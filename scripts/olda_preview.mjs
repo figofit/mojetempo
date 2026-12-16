@@ -56,6 +56,15 @@ const settings={...DEFAULT_SETTINGS,modules:['movement','steps','chronicle'],
   collabLinks:[{id:'link-preview-web',label:'Ukázkový web',area:'web',url:'https://example.com/',note:''},{id:'link-preview-site',label:'Ukázkové sítě',area:'site',url:'https://example.org/',note:'Instagram a Facebook'},{id:'link-preview-google',label:'Google profil a Firmy',area:'google',url:'',note:''}],
   greeting:{text:'Oldo, díky za letošní rok. Ukázkové přání pro lokální náhled.',from:'2026-12-01',until:'2027-01-06'},
   habits:['mobility','protein'],habitChecks:[{id:'2026-12-04:mobility',date:'2026-12-04',habitId:'mobility'}]};
+// Choose an illustrative milestone for a local save. No real diary is read or changed.
+if(process.env.OLDA_PREVIEW==='return'){
+  entries.splice(entries.findIndex(e=>e.id==='preview-joint-1202'),1);
+}else if(process.env.OLDA_PREVIEW==='wonder'){
+  settings.jointTrainingAnchor.number=148;
+  settings.trainingHistory.total=148;
+  settings.trainingHistory.years.at(-1).count+=17;
+  settings.trainingHistory.cooperation.years.at(-1).count+=17;
+}
 personalSettings(settings);
 await db.prepare('UPDATE diaries SET state=? WHERE account_id=?').bind(JSON.stringify({version:1,entries,settings,onboardingComplete:true}),owner.id).run();
 

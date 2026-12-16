@@ -122,8 +122,20 @@ export async function deployOriginalOlda({api,database,accountId,token}) {
     console.log('Původní Oldova aplikace deployed: https://olda.itfit.cz/');
   }finally{await rm(directory,{recursive:true,force:true});}
 }
+export function requestedTarget(execute=spawnSync) {
+  const target=execute('git',['log','-1','--format=%(trailers:key=ITFIT-Deploy,valueonly)'],{cwd:ROOT,encoding:'utf8'});
+  if(target.status!==0)throw new Error('Nelze ověřit cíl nasazení z posledního commitu.');
+  return target.stdout.trim();
+}
 export async function deployPages({accountId,token}) {
   const api=cloudflareAPI(accountId,token);
+  const target=requestedTarget();
+  if(target==='olda'){
+    const databases=await api(`/d1/database?name=${DATABASE}&per_page=100`);
+    const database=databases.find(item=>item.name===DATABASE);
+    if(!database?.uuid)throw new Error('Chybí původní databáze Oldova deníku.');
+    return deployOriginalOlda({api,database,accountId,token});
+  }
   console.log('[Moje tempo] Krok: samostatná databáze D1 a projekt Pages');
   const {database,project}=await ensureProject(api);
   const strength=project.deployment_configs?.production?.services?.SILA_SERVICE?.service===STRENGTH_SERVICE;
@@ -143,9 +155,7 @@ export async function deployPages({accountId,token}) {
     console.log('[Moje tempo] Krok: připojení moje.itfit.cz k projektu Pages');
     await attachDomain(api);
     // A gateway-only release does not publish a new version of the separate coached diary.
-    const target=spawnSync('git',['log','-1','--format=%(trailers:key=ITFIT-Deploy,valueonly)'],{cwd:ROOT,encoding:'utf8'});
-    const gatewayOnly=target.status===0&&target.stdout.trim()==='strength-gateway';
-    if(!gatewayOnly){
+    if(target!=='strength-gateway'){
       console.log('[Moje tempo] Krok: původní Oldova aplikace se stejnou D1');
       await deployOriginalOlda({api,database,accountId,token});
     }

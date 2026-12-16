@@ -69,6 +69,13 @@ async function transaction(storeName, mode, operation) {
   });
 }
 
+// Retire only former public mirror data. Never remove account caches or pending writes.
+export async function forgetPublicMirror() {
+  const key='published-diary:olda';
+  await transaction('kv','readwrite',store=>store.delete(key));
+  await transaction('photos','readwrite',store=>store.delete(IDBKeyRange.bound(key+':',key+':\uffff')));
+}
+
 export async function loadState() {
   return (await transaction('kv', 'readonly', (store) => store.get('state'))) ?? null;
 }

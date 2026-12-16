@@ -14,7 +14,13 @@ test('the original Olda app retains its original renderer gift and CSS and packa
     const seed=JSON.parse(html.match(/<script id="itfit-data" type="application\/json">([^<]+)<\/script>/)[1]);assert.equal(seed.sessions.length,0);assert.equal(seed.days.length,0);assert.equal(seed.profile.birthday,'2000-01-01');assert.equal(seed.profile.signature,'Tvůj tým');
     assert.ok(worker.includes('diary_links'));assert.ok(!worker.includes('COACH_KEY_HASH'));assert.ok(!files.some(f=>f.includes('PRIVATE')||f.includes('work/')||f.endsWith('.sqlite')));
     assert.deepEqual(JSON.parse(await readFile(join(directory,'_routes.json'),'utf8')),{version:1,include:['/*'],exclude:[]});
-    const sw=await readFile(join(directory,'service-worker.js'),'utf8');assert.ok(sw.includes('olda-shared.mjs'));assert.ok(sw.includes('tempo-app.js'));assert.ok(!sw.includes('__TEMPO_VERSION__'));assert.ok(!sw.includes('__TEMPO_INTEGRITY__'));
+    const ui=await readFile(join(directory,'journey.mjs'),'utf8');
+    assert.match(ui,/from '\.\/week-log\.mjs'/);
+    const sw=await readFile(join(directory,'service-worker.js'),'utf8');
+    for(const file of ['journey.mjs','reorder.mjs','citadel.svg']){
+      assert.ok(files.includes(file));assert.ok(sw.includes('"'+file+'":"sha256-'));
+    }
+    assert.ok(sw.includes('olda-shared.mjs'));assert.ok(sw.includes('tempo-app.js'));assert.ok(!sw.includes('__TEMPO_VERSION__'));assert.ok(!sw.includes('__TEMPO_INTEGRITY__'));
   }finally{await rm(directory,{recursive:true,force:true});}
 });
 test('Olda cutover reuses the single database and refuses an unlinked owner',async()=>{

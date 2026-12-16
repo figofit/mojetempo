@@ -1,0 +1,130 @@
+/* Private landing and the animated record of a return. The illustration ships offline. */
+.citadel {position:relative; isolation:isolate; overflow:hidden}
+body.skin-medieval .citadel, body .welcome {
+  --gold:#ffe2a1;
+  background:linear-gradient(90deg,rgba(18,14,16,.98),rgba(22,16,19,.78) 34%,rgba(24,16,18,.03) 68%),
+    linear-gradient(0deg,#151115 0%,rgba(16,12,16,.86) 19%,transparent 52%),url('./citadel.svg') no-repeat center 40%/cover,#17141a;
+  border:1px solid #806342;box-shadow:inset 0 0 0 5px #17131b66,0 12px 42px #0003;color:#ffefce;
+}
+body.skin-medieval .citadel.olda-hero:before {display:none}
+body.skin-medieval .citadel.olda-hero {grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);gap:14px 28px;padding:32px}
+body.skin-medieval .citadel .olda-hero-copy {max-width:90%;min-height:230px;display:grid;align-content:center}
+body.skin-medieval .citadel .olda-hero-hi,body.skin-medieval .citadel .olda-hero-title span{color:#fff3dc}
+body.skin-medieval .citadel .olda-hero-title strong {font-size:clamp(78px,9vw,118px);color:var(--gold);line-height:1}
+body.skin-medieval .citadel .olda-hero-week{grid-column:1;align-self:stretch;background:#141112a8;backdrop-filter:blur(7px);border:1px solid #eecc8642;padding:10px 16px}
+body.skin-medieval .citadel .olda-hero-week .olda-ring {width:78px;height:78px}
+body.skin-medieval .citadel .olda-hero-week .olda-ring b {font-size:19px}
+body.skin-medieval .citadel .olda-meet-row {grid-column:2;grid-row:2;color:#fff4db;align-self:end;text-shadow:0 1px 5px #120e10}
+body.skin-medieval .citadel .olda-hero-sub {color:#ffeac4;line-height:1.55;text-wrap:pretty;max-width:32ch}
+body.skin-medieval .is-celebrating {border-color:#d4a557}
+.journey-rule {display:flex;align-items:center;gap:12px;color:var(--lime);font-weight:750;font-size:12px;letter-spacing:.13em;margin-bottom:16px}
+.journey-rule i{font-style:normal;font-size:17px}
+body.skin-medieval .journey-rule {color:#ffdc91}
+body.skin-medieval .citadel .olda-hero-copy .eyebrow {color:var(--gold)}
+body.olda-locked .sidebar,body.olda-locked #main-nav,body.olda-locked .topbar,body.olda-locked .brand-foot {display:none}
+body.olda-locked .shell {display:block}
+body.olda-locked #account-form a[href*="#registrace"] {display:none}
+body.olda-locked #main {width:100%;margin:0;padding:0}
+body.olda-locked #view-content {grid-template-columns:minmax(0,1fr)}
+body.skin-medieval .welcome h1 {color:#ffeac1}
+body.skin-medieval .welcome p {color:#f7e4c9}
+body.skin-medieval .welcome small {color:#cfbda7}
+body.skin-medieval .citadel .olda-meet-row {background:#140f12b8;backdrop-filter:blur(8px);padding:10px 12px;border-radius:14px}
+body.skin-medieval .welcome button {font-size:16px}
+body.skin-medieval .celebration h1 span {line-height:1.12}
+body.skin-medieval .citadel.is-celebrating {border-color:#d4a557}
+body.olda-locked .main-wrap {width:min(100%,1080px);margin:0 auto}
+body.olda-locked #view-content {padding:clamp(12px,4vw,36px);min-height:90svh;display:grid;align-items:center}
+body .welcome {border-radius:28px;display:grid;align-items:center;min-height:clamp(460px,74svh,650px);padding:clamp(24px,6vw,68px)}
+.welcome h1 {font:700 clamp(46px,6vw,82px)/.99 Georgia,serif;letter-spacing:-.04em;margin:20px 0;color:#ffedc5}
+.welcome p {font-size:17px;line-height:1.6;color:#ffefd6;max-width:32ch;text-wrap:balance}
+.welcome button {min-width:195px;min-height:52px;margin:26px 0 12px;gap:24px}
+.welcome button span{font-size:22px}
+.welcome small {display:block;color:#dbcbaf;line-height:1.5}
+@media(min-width:761px){
+  body.skin-medieval .citadel .olda-hero-copy {grid-column:1/-1}
+}
+@media(max-width:760px){
+  body.skin-medieval .citadel.olda-hero{grid-template-columns:minmax(0,1fr);padding:19px;gap:13px;
+    background:linear-gradient(90deg,#181217cf 0%,#18121761 42%,transparent 78%) top/100% 315px no-repeat,
+      linear-gradient(0deg,#161313 3%,transparent 42%) top/100% 315px no-repeat,url('./citadel.svg') 78% top/auto 315px no-repeat,#161313}
+  body.skin-medieval .citadel .olda-hero-copy{min-height:244px;max-width:100%;text-shadow:0 2px 6px #150f13}
+  body.skin-medieval .citadel .olda-hero-title strong {font-size:clamp(56px,17vw,80px)}
+  body.skin-medieval .citadel .olda-hero-title span {font-size:21px}
+  body.skin-medieval .citadel .olda-hero-sub {max-width:30ch;font-size:14px}
+  body.skin-medieval .citadel .olda-hero-week{padding:9px;gap:12px}
+  body.skin-medieval .citadel .olda-meet-row {grid-column:1;grid-row:auto}
+  body.skin-medieval .citadel .journey-rule {font-size:10px;letter-spacing:.11em;gap:8px}
+  body.skin-medieval .citadel .olda-hero-week strong {font-size:16px}
+  body .welcome,body.skin-medieval .welcome {background:linear-gradient(0deg,#141114 1%,transparent 50%) top/100% 330px no-repeat,url('./citadel.svg') 86% top/auto 330px no-repeat,#141114;padding:246px 24px 32px;min-height:min(86svh,700px)}
+  .welcome h1{font-size:clamp(44px,12vw,60px);margin:12px 0}
+  .welcome p {font-size:16px}
+  .welcome button{width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+  .welcome .citadel-inner,.celebration{animation:unfold .65s ease-out both}
+  .celebration .olda-hero-title strong{animation:inscribe .75s ease-out both}
+  .is-celebrating .journey-rule i,.wonder-card i{animation:flare 2.4s ease-in-out 2}
+  @keyframes unfold {from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes inscribe {from{opacity:0;transform:translateY(8px) scale(.93);transform-origin:left center}to{opacity:1;transform:none}}
+  @keyframes flare {50%{text-shadow:0 0 16px currentColor;transform:scale(1.34)}}
+}
+.session-checks,.session-done,.solo-options>div,.wonder-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.session-checks label {display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;flex:1;min-height:48px;color:var(--ink);font-weight:700;border-radius:14px;border:1px solid var(--line-strong);background:var(--deep)}
+.session-checks input {width:20px;height:20px;margin:0;accent-color:var(--lime);cursor:pointer}
+.session-checks label:has(input:checked) {border-color:var(--lime);color:var(--lime);background:#d7f87816}
+.session-checks label:focus-within,.session-order button:focus-visible {outline:2px solid var(--lime);outline-offset:2px}
+.session-done {gap:6px;margin:5px 0}
+.session-done span{color:var(--lime);font-size:13px;font-weight:700;background:var(--deep);padding:5px 10px;border-radius:50px;border:1px solid var(--line)}
+.session-photo {display:grid;gap:6px;font-weight:700;min-width:0}
+.session-photo small {font-weight:450;color:var(--muted)}
+.session-photo input{width:100%;min-width:0;max-width:100%}
+.solo-options{border:1px solid var(--line-strong);background:var(--deep);padding:14px 16px;border-radius:16px;margin:12px 0}
+.solo-options b,.progress-gain{color:var(--lime)}
+.solo-options p{font-size:14px;line-height:1.5;margin:6px 0 10px;color:var(--muted)}
+.solo-options button {min-height:42px}
+.solo-options .olda-link{margin-left:auto}
+.order-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.session-order {display:flex;align-items:center;gap:5px;user-select:none;-webkit-user-select:none}
+.session-order button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:42px;min-height:40px;border:1px solid var(--line);border-radius:11px;background:var(--deep);color:var(--ink);font-size:20px;cursor:pointer}
+.session-order .order-grip {margin-right:auto;touch-action:none;cursor:grab;color:var(--lime);font-size:13px;font-weight:750;padding:0 14px 0 9px;-webkit-touch-callout:none}
+.session-order button:disabled {opacity:.33;cursor:default}
+.olda-ex-list,.olda-ex,.olda-ex-head,.olda-session-body,.olda-session-form{min-width:0}
+.olda-ex-list {isolation:isolate;grid-template-columns:minmax(0,1fr)}
+.olda-ex {position:relative;grid-template-columns:minmax(0,1fr)}
+.olda-ex.dragging {z-index:5;opacity:.92;border-color:var(--lime);box-shadow:0 12px 30px #0007}
+.olda-ex.dragging .order-grip{cursor:grabbing}
+.olda-ex.drop-before:before,.olda-ex.drop-after:after{content:'';position:absolute;left:2px;right:2px;height:4px;background:var(--lime);border-radius:5px;top:-8px}
+.olda-ex.drop-after:after {top:auto;bottom:-8px}
+.lift-progress table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:right;font-size:clamp(13px,1.9vw,16px)}
+.lift-progress th,.lift-progress td {border-bottom:1px solid var(--line);padding:13px 3px;overflow-wrap:anywhere;line-height:1.35;font-variant-numeric:tabular-nums}
+.lift-progress th:first-child {text-align:left;width:36%}
+.lift-progress thead th {font-size:13px;color:var(--muted)}
+.lift-progress td small {font-size:12px;display:block;margin-top:3px}
+.lift-progress td:nth-child(2){color:var(--muted)}
+.lift-progress td:last-child{font-weight:700}
+.lift-progress .olda-hint {margin-top:12px}
+.wonder-card h2{font-size:clamp(26px,4.2vw,38px);line-height:1.15;margin-bottom:10px}
+.wonder-card img {width:100%;max-height:460px;object-fit:contain;display:block;border-radius:16px;margin-top:18px;background:var(--deep)}
+.wonder-card blockquote {margin:18px 0;padding-left:16px;border-left:2px solid var(--lime);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.wonder-numbers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0}
+.wonder-numbers span{padding:12px 8px;text-align:center;border-radius:16px;background:var(--deep);font-size:13px;overflow-wrap:anywhere}
+.wonder-numbers b{display:block;color:var(--lime);font-size:30px}
+.wonder-buttons{justify-content:space-between}
+@media(max-width:560px){
+  .olda-ex-head{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+  .olda-ex-head>[data-badge]:not(:empty){grid-row:2;grid-column:1/-1}
+  .olda-ex-head>[data-badge]:empty{display:none}
+  .olda-ex-name,.olda-note-field textarea,.olda-session-body input {min-width:0}
+  .olda-session-body {grid-template-columns:minmax(0,1fr)}
+  .olda-ex-row{gap:5px 4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .olda-ex-row .olda-step {grid-template-columns:1fr minmax(36px,1.52fr) 1fr;min-width:0}
+  .olda-ex-row .olda-step input{width:100%;font-size:16px;padding:0}
+  .olda-ex-row .olda-times {display:none}
+  .olda-ex-row .olda-x{grid-column:1/-1;width:100%;height:34px;font-size:13px}
+  .olda-ex-row .olda-step button{min-width:0;padding:0}
+  .olda-ex-prev{overflow-wrap:anywhere}
+  body.skin-medieval .citadel .olda-meet-row{flex-wrap:wrap}
+  .olda-session-body .olda-add-ex {grid-template-columns:minmax(0,1fr) auto}
+  .olda-ex-row .olda-x::after{content:' Odebrat řádek'}
+}

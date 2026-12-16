@@ -125,7 +125,7 @@ export function yearReview(state,year,today=localDate()) {
   const cardio=(state.entries||[]).filter(entry=>isCardio(entry)&&!entry.together&&inYear(entry.date)).length;
   const weeks=seasonWeeks(state,end).filter(week=>week.start.startsWith(y)||week.end.startsWith(y)),totals=seasonTotals(weeks);
   const lifts=exerciseTimeline(state.entries,{today:end}).map(item=>{
-    const sessions=item.sessions.filter(session=>inYear(session.date));
+    const sessions=item.sessions.filter(session=>session.top&&inYear(session.date));
     if(!sessions.length)return null;
     const best=sessions.reduce((top,s)=>(s.top.weight||0)>(top.weight||0)||(s.top.weight||0)===(top.weight||0)&&(s.top.reps||0)>(top.reps||0)?s.top:top,sessions[0].top);
     return {name:item.name,from:sessions[0].top,best,records:sessions.filter(s=>s.record==='weight'||s.record==='reps').length,gain:(best.weight||0)-(sessions[0].top.weight||0)};

@@ -2,17 +2,14 @@
 import * as local from './local-storage.mjs';
 import { emptyDiary, mergeDiaries, same, accountRecordWithRecovery } from './sync-rules.mjs';
 
-const requestedDiary=new URL(location.href).searchParams.get('denik')||document.querySelector('meta[name="tempo-diary"]')?.content||'';
-const scope=requestedDiary==='olda'?'olda':'';
-const publicEnabled=document.querySelector('meta[name="tempo-diary"]')?.content==='olda';
-const publicKey='published-diary:olda';
-let publicRecord=null;
+const personalSite=document.querySelector('meta[name="tempo-diary"]')?.content==='olda';
+const scope=personalSite||new URL(location.href).searchParams.get('denik')==='olda'?'olda':'';
 let user=null,diary=null,diaries=[],available=false,syncing=null,status='Místní deník',timer;
 const listeners=new Set();
 const key=id=>`account:${id}${scope?':diary:'+scope:''}`;
 const photoKey=(id,owner=user?.id)=>owner?`${key(owner)}:${id}`:id;
 const emit=()=>listeners.forEach(fn=>fn(getAccount()));
-export const getAccount=()=>({user,available,status,diary,diaries,scope,publicRead:publicEnabled&&!!publicRecord,readOnly:publicEnabled&&!diary});
+export const getAccount=()=>({user,available,status,diary,diaries,scope,readOnly:personalSite&&!diary});
 export const onAccountChange=fn=>{listeners.add(fn);return()=>listeners.delete(fn);};
 export class APIError extends Error {constructor(status,message){super(message);this.status=status;}}
 async function request(path,options={}) {
@@ -42,12 +39,15 @@ export async function initializeAccount() {
     await local.setValue('active-account',user);
   } catch {user=previous;available=!!previous;diary=await local.getValue('diary-access:'+scope);}
   status=user?'Čeká na synchronizaci':'Místní deník';emit();
-  if(publicEnabled)publicRecord=await local.getValue(publicKey);
-  if(user||publicEnabled)await syncCloud().catch(()=>{});
+  if(personalSite)await local.forgetPublicMirror().catch(()=>{});
+  if(user)await syncCloud().catch(()=>{});
 }
 export async function authenticate(mode,data) {
   if(syncing)await syncing.catch(()=>{});
   const result=await api(mode,{method:'POST',body:JSON.stringify(data)});
+  if(personalSite&&user?.id!==result.user.id){
+    diary=null;diaries=[];await local.setValue('diary-access:'+scope,null);
+  }
   user=result.user;available=true;
   await local.setValue('active-account',user);
   status='Čeká na synchronizaci';emit();
@@ -59,10 +59,8 @@ export async function logout() {
   if(!navigator.onLine)throw new Error('Pro bezpečné odhlášení se připoj k internetu.');
   await api('logout',{method:'POST',body:'{}'}).catch(error=>{if(error.status!==401)throw error;});
   user=null;diary=null;diaries=[];await local.setValue('active-account',null);await local.setValue('diary-access:'+scope,null);status='Místní deník';emit();
-  if(publicEnabled)await syncCloud().catch(()=>{});
 }
 export async function loadState() {
-  if(publicEnabled&&!diary)return publicRecord?.state??emptyDiary();
   if(scope&&(!user||!diary))return emptyDiary();
   if(!user)return local.loadState();
   return (await local.getValue(key(user.id)))?.state??emptyDiary();
@@ -86,7 +84,7 @@ export async function savePhoto(id,blob) {
   return local.savePhoto(photoKey(id),blob);
 }
 export async function getPhoto(id) {
-  if(publicEnabled&&!diary){const stored=await local.getPhoto(publicKey+':'+id);if(stored)return stored;const blob=await (await request(`public-photos/${encodeURIComponent(id)}`)).blob();await local.savePhoto(publicKey+':'+id,blob);return blob;}
+  if(scope&&(!user||!diary))return null;
   const owner=user?.id,stored=await local.getPhoto(photoKey(id,owner));
   if(stored||!owner)return stored;
   const blob=await (await request(`photos/${encodeURIComponent(id)}`,{headers:{'X-Tempo-Account':owner}})).blob();
@@ -95,14 +93,6 @@ export async function getPhoto(id) {
 export async function deletePhoto(id) {if(scope&&(!user||!diary))throw new Error('Pro zápis se přihlas.');return local.deletePhoto(photoKey(id));}
 function schedule(){clearTimeout(timer);status='Čeká na odeslání';emit();timer=setTimeout(()=>syncCloud().catch(()=>{}),500);}
 export async function syncCloud() {
-  if(publicEnabled&&!diary){
-    if(user){const current=await api('session');diary=current.diary||null;diaries=current.diaries||[];}
-    if(!diary){
-      if(syncing)return syncing;
-      syncing=(async()=>{status='Načítám přehled…';emit();try{publicRecord=await api('public-diary');await local.setValue(publicKey,publicRecord);status='Aktuální přehled';}catch(error){status=publicRecord?'Offline · uložený přehled':'Přehled se nepodařilo obnovit';throw error;}finally{emit();}})().finally(()=>{syncing=null;});
-      return syncing;
-    }
-  }
   if(!user)return;
   if(syncing)return syncing;
   const owner=user.id;
@@ -148,7 +138,12 @@ export async function syncCloud() {
       const pending=(await local.getValue(key(owner)))?.dirty;
       status=pending?'Zbývají neodeslané změny':'Uloženo v účtu';
       if(pending)schedule();
-    }catch(error){status=error.status===401?'Přihlas se znovu':!navigator.onLine?'Offline · čeká na připojení':error.message;throw error;}
+    }catch(error){
+      if(personalSite&&[401,403].includes(error.status)){
+        diary=null;
+        await local.setValue('diary-access:'+scope,null);
+      }
+      status=error.status===401?'Přihlas se znovu':!navigator.onLine?'Offline · čeká na připojení':error.message;throw error;}
     finally{emit();}
   };
   syncing=(navigator.locks?navigator.locks.request(`tempo-sync:${owner}`,work):work()).finally(()=>{syncing=null;});
@@ -176,4 +171,4 @@ export async function loadServerVersion({backup=false}={}) {
 export async function localRecoverySnapshots(){return user?((await local.getValue(key(user.id)))?.localRecovery||[]):[];}
 window.addEventListener('online',()=>syncCloud().catch(()=>{}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncCloud().catch(()=>{});});
-setInterval(()=>{if((user||publicEnabled)&&!document.hidden&&navigator.onLine)syncCloud().catch(()=>{});},30000);
+setInterval(()=>{if(user&&!document.hidden&&navigator.onLine)syncCloud().catch(()=>{});},30000);

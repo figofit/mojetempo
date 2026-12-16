@@ -12,12 +12,21 @@ function updateConnectionStatus() {
 
 const openedAt = Date.now();
 let registrationRef;
+// All tabs on the personal site must switch versions, including an older idle tab.
+// Never discard an exercise editor or another open form on an update.
+const personalShell=()=>document.querySelector('meta[name="tempo-diary"]')?.content==='olda';
+let pendingReload=false;
+function refreshWhenIdle(){
+  if(!personalShell()||hasUnsavedForm())return;
+  if(pendingReload)location.reload();
+  else if(waitingWorker&&!updateAccepted)applyUpdate();
+}
 
 // New versions install themselves: right after opening, or quietly while the app is in the background.
 // Only someone in the middle of a form sees a note, so nothing they typed is lost by a reload.
 function showUpdate(worker) {
   waitingWorker = worker;
-  if (!hasUnsavedForm() && (document.hidden || Date.now() - openedAt < 15000)) {
+  if (!hasUnsavedForm() && (personalShell() || document.hidden || Date.now() - openedAt < 15000)) {
     applyUpdate();
     return;
   }
@@ -35,6 +44,7 @@ function applyUpdate() {
 
 function hasUnsavedForm() {
   if (document.querySelector('dialog[open]')) return true;
+  if(personalShell()&&CSS.supports('selector(:popover-open)')&&document.querySelector('.olda-sheet:popover-open'))return true;
   const fields = document.querySelectorAll('#settings-form input, #plan-form input, #plan-form select, #rest-form input, #rhythm-form input');
   return [...fields].some(field => field.tagName==='SELECT'
     ? field.value !== ([...field.options].find(option=>option.defaultSelected)||field.options[0])?.value
@@ -79,16 +89,27 @@ export async function initializePWA({notify} = {}) {
   const version = document.querySelector('meta[name="tempo-build"]')?.content;
   if (!version || version === '__TEMPO_VERSION__' || !window.isSecureContext || !('serviceWorker' in navigator)) return;
 
+  const alreadyControlled=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (updateAccepted) location.reload();
+    if(personalShell()&&(alreadyControlled||updateAccepted)){
+      pendingReload=true;refreshWhenIdle();
+    }else if(updateAccepted)location.reload();
   });
+  if(personalShell()){
+    document.addEventListener('close',()=>setTimeout(refreshWhenIdle,800),true);
+    document.addEventListener('toggle',event=>{
+      if(event.newState==='closed'&&event.target.matches?.('.olda-sheet'))setTimeout(refreshWhenIdle,800);
+    },true);
+    window.addEventListener('pageshow',refreshWhenIdle);
+  }
   try {
     const registration = await navigator.serviceWorker.register('./service-worker.js', {scope:'./',updateViaCache:'none'});
     registrationRef = registration;
     if (registration.waiting) showUpdate(registration.waiting);
+    if(personalShell()&&navigator.onLine&&alreadyControlled)registration.update().catch(()=>{});
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) applyUpdate();
-      else registrationRef?.update().catch(() => {});
+      else {refreshWhenIdle();registrationRef?.update().catch(() => {});}
     });
     setInterval(() => { if (!document.hidden && navigator.onLine) registrationRef?.update().catch(() => {}); }, 30 * 60 * 1000);
     registration.addEventListener('updatefound', () => {

@@ -16,8 +16,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      olda_only: ${{ steps.target.outputs.olda_only }}
     steps:
       - uses: actions/checkout@v4
+      - name: Identify the release target
+        id: target
+        run: |
+          if [ "$(git log -1 '--format=%(trailers:key=ITFIT-Deploy,valueonly)')" = olda ]; then
+            echo "olda_only=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -140,6 +148,7 @@ jobs:
 
   deploy:
     needs: build
+    if: needs.build.outputs.olda_only != 'true'
     runs-on: ubuntu-latest
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
@@ -191,8 +200,23 @@ jobs:
             ${{ runner.temp }}/tempo-live-browser-smoke.jsonl
             ${{ runner.temp }}/tempo-live-browser-artifacts/
 
+  verify-olda:
+    needs: build
+    if: needs.build.outputs.olda_only == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/build_olda.mjs
+      - run: node scripts/verify_olda.mjs
+
   verify-cloudflare:
     needs: build
+    if: needs.build.outputs.olda_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

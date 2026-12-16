@@ -136,7 +136,8 @@ export function sessionGroups(entry) {
   return groups;
 }
 
-const top=rows=>rows.reduce((best,row)=>{const weight=row.weight??0,reps=row.reps??0;return !best||weight>best.weight||weight===best.weight&&reps>best.reps?{weight,reps,sets:row.sets}:best;},null);
+// Old imports sometimes have just the name. Never treat missing values as a performance.
+const top=rows=>rows.filter(r=>Number(r.sets)>0&&(Number(r.reps)>0||Number(r.weight)>0)).reduce((best,row)=>{const weight=row.weight??0,reps=row.reps??0;return !best||weight>best.weight||weight===best.weight&&reps>best.reps?{weight,reps,sets:row.sets}:best;},null);
 const better=(a,b)=>!b||a.weight>b.weight||a.weight===b.weight&&a.reps>b.reps;
 
 /** Every named exercise over time with its heaviest set per session and honest records. */
@@ -146,9 +147,9 @@ export function exerciseTimeline(entries=[],{today=localDate(),excludeId=null,be
   for(const entry of sessions)for(const group of sessionGroups(entry)) {
     if(!group.name)continue;
     const item=map.get(group.key)||{key:group.key,name:group.name,pattern:group.pattern,sessions:[],best:null};
-    const best=top(group.rows),record=!item.best?'first':best.weight>item.best.weight?'weight':best.weight===item.best.weight&&best.reps>item.best.reps?'reps':'';
+    const best=top(group.rows),record=!best?'':!item.best?'first':best.weight>item.best.weight?'weight':best.weight===item.best.weight&&best.reps>item.best.reps?'reps':'';
     item.sessions.push({date:entry.date,entryId:entry.id,together:entry.together===true,rows:group.rows,top:best,record,sets:group.rows.reduce((n,row)=>n+(row.sets||0),0)});
-    if(better(best,item.best))item.best=best;
+    if(best&&better(best,item.best))item.best=best;
     item.name=group.name;item.pattern=group.pattern;map.set(group.key,item);
   }
   return [...map.values()].map(item=>({...item,first:item.sessions[0],last:item.sessions.at(-1),records:item.sessions.filter(session=>session.record==='weight'||session.record==='reps').length}))
@@ -159,8 +160,8 @@ export function exerciseTimeline(entries=[],{today=localDate(),excludeId=null,be
 export function recordFor(previous,rows) {
   const current=top(rows.filter(row=>Number(row.sets)>0).map(row=>({sets:Number(row.sets),reps:Number(row.reps)||0,weight:Number(row.weight)||0})));
   if(!current)return '';
-  if(!previous)return 'first';
-  return current.weight>previous.best.weight?'weight':current.weight===previous.best.weight&&current.reps>previous.best.reps?'reps':current.weight===previous.last.top.weight&&current.reps===previous.last.top.reps?'same':'';
+  if(!previous?.best)return 'first';
+  return current.weight>previous.best.weight?'weight':current.weight===previous.best.weight&&current.reps>previous.best.reps?'reps':current.weight===previous.last.top?.weight&&current.reps===previous.last.top.reps?'same':'';
 }
 
 /** "Same as last time": the latest session of the same kind, or any session when there is none. */
@@ -181,6 +182,10 @@ export function saveSession(state,draft,today=localDate()) {
     const pattern=MOVEMENT_PATTERNS.some(item=>item.id===group.pattern)?group.pattern:patternFor(name,state.entries);
     for(const row of group.rows||[]) {
       const sets=Number(row.sets),reps=Number(row.reps),weight=Number(row.weight);
+      if(sets===0&&reps===0&&weight===0){
+        rows.push({pattern,name,sets:0,setsUnknown:true});
+        continue;
+      }
       if(!Number.isInteger(sets)||sets<1||sets>100||!Number.isInteger(reps)||reps<0||reps>10000||!Number.isFinite(weight)||weight<0||weight>1500)throw new Error(`U cviku ${name} zadej série 1–100, opakování a kila.`);
       rows.push({pattern,name,sets,reps,weight:Math.round(weight*100)/100});
     }
@@ -193,6 +198,10 @@ export function saveSession(state,draft,today=localDate()) {
   const energy=draft.energy==null||draft.energy===''?null:Number(draft.energy);
   const input={...(base||{}),id:base?.id||`olda-${draft.date}-${Math.random().toString(36).slice(2,9)}`,type:base?base.type:'strength',date:draft.date,together,
     title:base?.title||(together?'Společný trénink':'Trénink sám'),note:String(draft.note??base?.note??'').trim(),energy,createdAt:base?.createdAt||new Date().toISOString()};
+  for(const flag of ['didMobility','didYtwl']){
+    if(draft[flag]!==undefined)input[flag]=draft[flag];
+  }
+  if(draft.photoId)input.photoId=draft.photoId;
   if(!base){input.duration=0;input.durationUnknown=true;}
   if(rows.length||base?.workout)input.workout={focus:base?.workout?.focus||'unspecified',splitName:base?.workout?.splitName||'',exercises:rows};
   const result=validateEntry(input,today);
@@ -206,7 +215,8 @@ export const ENERGY=['','Těžké','Slabší','Dobré','Silné','Pecka'];
 
 export const PING_CARDIO=Object.freeze([{type:'cycling',label:'Kolo'},{type:'boxing',label:'Box'},{type:'tennis',label:'Tenis'},{type:'cardio',label:'Jiné kardio'}]);
 export const isPing=entry=>String(entry?.id||'').startsWith('ping-');
-const plain=entry=>!entry.workout?.exercises?.length&&!String(entry.note||'').trim();
+export const plainSession=entry=>!entry.workout?.exercises?.length&&!String(entry.note||'').trim()&&!entry.didMobility&&!entry.didYtwl&&!entry.photoId&&!entry.energy&&!entry.location&&!entry.duration;
+const plain=plainSession;
 
 /** A dated record without details, for the last seven days. Training on the meeting day counts as joint. */
 export function ping(state,{kind,type='strength',date,together=false,title='',by},today=localDate()) {
@@ -249,4 +259,35 @@ export function exerciseNames(entries=[]) {
   for(const item of exerciseTimeline(entries))seen.set(item.key,item.name);
   for(const exercise of catalog)if(!seen.has(normalizeName(exercise.name)))seen.set(normalizeName(exercise.name),exercise.name);
   return [...seen.values()];
+}
+
+// Keep the entire group, including warm-up sets, when the list is rearranged.
+export function moveExercise(groups,from,to) {
+  if(![from,to].every(n=>Number.isInteger(n)&&n>=0&&n<groups.length)||from===to)return groups;
+  const next=groups.slice();
+  next.splice(to,0,...next.splice(from,1));
+  return next;
+}
+
+export function jointHighlights(state,today=localDate(),m=meeting(state,today)) {
+  const sessions=state.entries.filter(e=>isJointTraining(e)&&e.date<=today).sort(byDate);
+  const last=sessions.at(-1),prior=sessions.at(-2);
+  const gap=last&&prior?Math.round((day(last.date)-day(prior.date))/86400000):0;
+  const milestone=sessions.find(e=>m.ordinals.get(e.id)===150)||null;
+  const recent=last&&last.date>=addDays(today,-6);
+  return {last,prior,gap,milestone,returning:!!(recent&&gap>=21),celebrate:!!(recent&&last===milestone)};
+}
+
+// One row per exercise in the most recent session with details, compared to its last measured set.
+export function sessionProgress(entries,today=localDate()) {
+  const items=exerciseTimeline(entries,{today});
+  const latest=entries.filter(e=>isTraining(e)&&e.date<=today&&e.workout?.exercises?.length).sort(byDate).at(-1);
+  if(!latest)return null;
+  const rows=sessionGroups(latest).map(group=>{
+    const item=items.find(i=>i.key===group.key);
+    if(!item)return null;
+    const before=item.sessions.slice(0,-1).reverse().find(s=>s.top);
+    return {name:item.name,now:item.last,previous:before||null};
+  }).filter(Boolean);
+  return {date:latest.date,together:!!latest.together,rows};
 }

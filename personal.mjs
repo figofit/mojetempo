@@ -107,7 +107,7 @@ export function personalEntry(input,errors) {
       return {name:e?.name,sets:e?.sets,reps:e?.reps,weight:e?.weight};
     });
   }
-  for(const field of ['together','durationUnknown'])if(input[field]!==undefined){if(typeof input[field]!=='boolean')errors.push('Neplatný příznak zápisu.');else out[field]=input[field];}
+  for(const field of ['together','durationUnknown','didMobility','didYtwl'])if(input[field]!==undefined){if(typeof input[field]!=='boolean')errors.push('Neplatný příznak zápisu.');else out[field]=input[field];}
   // Who made a one-tap record in a shared diary: the diary's owner or the linked coach.
   if(input.by!==undefined){if(!['owner','coach'].includes(input.by))errors.push('Neplatný autor zápisu.');else out.by=input.by;}
   if(input.energy===null)out.energy=null;

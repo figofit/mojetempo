@@ -16,3 +16,13 @@
 
 /manifest.webmanifest
   Cache-Control: no-cache, must-revalidate
+
+/service-worker.js
+  Cache-Control: no-cache, must-revalidate
+  Service-Worker-Allowed: /
+
+/*.mjs
+  Cache-Control: no-cache, must-revalidate
+
+/tempo-app.js
+  Cache-Control: no-cache, must-revalidate
