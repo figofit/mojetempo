@@ -1,3 +1,4 @@
+import {linkTable,legendSettings} from './legend-link.mjs';
 import schema from '../migrations/0001_accounts.sql';
 import setupSchema from '../migrations/0002_account_setup.sql';
 import setupGuard from '../migrations/0003_guard_account_creation.sql';
@@ -38,7 +39,7 @@ function json(data,status=200,extra={}) {
 async function initialize(db) {
   if(!initialized.has(db)) {
     const tables=(schema+'\n'+setupSchema).split(';').map(sql=>sql.trim()).filter(Boolean);
-    initialized.set(db,db.batch([...tables,setupGuard].map(sql=>db.prepare(sql))).catch(error=>{initialized.delete(db);throw error;}));
+    initialized.set(db,db.batch([...tables,linkTable,setupGuard].map(sql=>db.prepare(sql))).catch(error=>{initialized.delete(db);throw error;}));
   }
   await initialized.get(db);
 }
@@ -74,7 +75,7 @@ async function rate(db,request,kind,subject='',limit=12) {
   }
   await db.prepare('DELETE FROM rate_limits WHERE window < ?').bind(window-2).run();
 }
-async function session(db,request) {
+export async function session(db,request) {
   const token=(request.headers.get('Cookie')||'').split(';').map(part=>part.trim()).find(part=>part.startsWith(`${cookieName(request)}=`))?.split('=')[1];
   if(!token||!/^[a-f0-9]{64}$/.test(token))return null;
   return db.prepare('SELECT accounts.id,accounts.login FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE token_hash=? AND expires_at>?').bind(await digest(token),Date.now()).first();
@@ -123,7 +124,7 @@ async function api(request,env) {
     if(request.headers.get('Origin')!==new URL(request.url).origin)fail(403,'Požadavek musí přijít z aplikace Moje tempo.');
     if(!path.startsWith('/api/photos/')&&!request.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'Je vyžadován JSON.');
   }
-  if(path==='/api/status'&&method==='GET')return json({available:!!env.DB});
+  if(path==='/api/status'&&method==='GET')return json({available:!!env.DB},200,env.SILA_SERVICE?{'X-ITFIT-Legend':'1'}:{});
   if(!env.DB)fail(503,'Databáze zatím není připojená. Místní deník funguje dál.');
   const db=env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
   await initialize(env.DB);
@@ -218,6 +219,10 @@ async function api(request,env) {
     return json({ok:true},200,{'Set-Cookie':cookie(request,'',0)});
   }
   const diary=await diaryAccess(db,account,request,env,fail),ownerId=diary.ownerId;
+  if(path==='/api/legend-link'&&env.OLDA_DIARY==='olda'&&['GET','POST'].includes(method)){
+    if(method==='POST')await rate(db,request,'legend-link',account.id,16);
+    return json(await legendSettings(db,diary,method==='POST'?await body(request,120):undefined,fail));
+  }
   if(path==='/api/diary'&&method==='GET') {
     const row=await db.prepare('SELECT revision,state FROM diaries WHERE account_id=?').bind(ownerId).first();
     return json({revision:row.revision,state:JSON.parse(row.state)});
@@ -244,10 +249,10 @@ async function api(request,env) {
     for(const entry of Array.isArray(data.state?.entries)?data.state.entries:[]) {
       if(!entry||typeof entry!=='object')continue;
       const prior=priorEntries.get(entry.id);
-      if(prior)for(const key of ['together','energy','values','durationUnknown','exerciseDetails'])if(!Object.hasOwn(entry,key)&&Object.hasOwn(prior,key))entry[key]=prior[key];
+      if(prior)for(const key of ['together','energy','values','durationUnknown','exerciseDetails','legendGym'])if(!Object.hasOwn(entry,key)&&Object.hasOwn(prior,key))entry[key]=prior[key];
       if(prior?.workout&&Array.isArray(entry.workout?.exercises))for(let i=0;i<entry.workout.exercises.length;i++){
         const before=prior.workout.exercises[i],after=entry.workout.exercises[i];
-        if(before&&after&&before.name===after.name&&before.pattern===after.pattern)for(const key of ['reps','weight','setsUnknown'])if(!Object.hasOwn(after,key)&&Object.hasOwn(before,key))after[key]=before[key];
+        if(before&&after&&before.name===after.name&&before.pattern===after.pattern)for(const key of ['reps','weight','setsUnknown','exerciseId','unit'])if(!Object.hasOwn(after,key)&&Object.hasOwn(before,key))after[key]=before[key];
       }
     }
     const state=validateState(data.state),serialized=JSON.stringify(state);

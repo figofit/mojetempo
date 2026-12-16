@@ -17,7 +17,7 @@ test('the original Olda app retains its original renderer gift and CSS and packa
     const ui=await readFile(join(directory,'journey.mjs'),'utf8');
     assert.match(ui,/from '\.\/week-log\.mjs'/);
     const sw=await readFile(join(directory,'service-worker.js'),'utf8');
-    for(const file of ['journey.mjs','reorder.mjs','picker.mjs','exercise-index.mjs','citadel.svg']){
+    for(const file of ['journey.mjs','reorder.mjs','picker.mjs','legend.mjs','exercise-index.mjs','citadel.svg']){
       assert.ok(files.includes(file));assert.ok(sw.includes('"'+file+'":"sha256-'));
     }
     assert.ok(sw.includes('olda-shared.mjs'));assert.ok(sw.includes('tempo-app.js'));assert.ok(!sw.includes('__TEMPO_VERSION__'));assert.ok(!sw.includes('__TEMPO_INTEGRITY__'));

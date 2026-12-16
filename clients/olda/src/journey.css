@@ -198,3 +198,17 @@ button.olda-ex-name{display:flex;justify-content:space-between;align-items:cente
   .finder-list{max-height:clamp(164px,34dvh,310px)}
   .side-split{font-size:13px}
 }
+
+.legend-panel {margin:0 0 16px}
+.legend-panel [data-legend-status] {display:grid;gap:12px}
+.legend-panel [data-legend-status] p,.legend-panel [data-legend-status] small {margin:0}
+.legend-panel .legend-heading,.legend-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.legend-panel .legend-heading {justify-content:space-between}
+.legend-panel .legend-heading h2 {margin:0}
+.legend-panel p:not(.eyebrow),.legend-panel small,.legend-choice small {line-height:1.55;font-size:14px}
+.legend-panel small {display:block;margin-top:12px}
+.legend-panel [aria-busy="true"] {opacity:.72}
+.legend-panel [role="alert"] {border-left:3px solid currentColor;padding-left:12px}
+.legend-panel .legend-actions .button {min-height:44px}
+.legend-choice {grid-template-columns:auto 1fr;align-items:center}
+.legend-choice small {font-size:12px}

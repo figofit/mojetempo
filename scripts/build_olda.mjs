@@ -15,7 +15,7 @@ export async function buildOlda({root=path.join(repoRoot,'clients/olda'),output=
   for(const file of files){const to=path.join(out,file);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(path.join(source,file),to);}
   fs.copyFileSync(path.join(source,'app.js'),path.join(out,'tempo-app.js'));
   fs.copyFileSync(path.join(root,'src/shared.mjs'),path.join(out,'olda-shared.mjs'));
-  for(const file of ['journey.mjs','reorder.mjs','picker.mjs','citadel.svg']){
+  for(const file of ['journey.mjs','reorder.mjs','picker.mjs','legend.mjs','citadel.svg']){
     fs.writeFileSync(path.join(out,file),read(file).replaceAll("from '../../../","from './"));
     files.push(file);
   }

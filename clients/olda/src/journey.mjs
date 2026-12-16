@@ -16,7 +16,7 @@ export function privateWelcome(account){
     <h1>Oldo, vítej<br>zpátky.</h1>
     <p>${different?'Tenhle účet nemá přístup k deníku. Přihlas se účtem, který používáš s Michalem.':'Tvoje tréninky, osobní rekordy a společné vzpomínky s Michalem.'}</p>
     <button class="button primary" data-action="open-account">${different?'Změnit účet':'Přihlásit se'} <span aria-hidden="true">→</span></button>
-    <small>Soukromý deník pro tebe a Michala</small></div></section>`;
+    <small>Soukromý deník pro tebe a Michala.${different?'':' Na vlastním zařízení zůstaneš přihlášený až 14 dní.'}</small></div></section>`;
 }
 
 export function sessionChecks(entry) {
@@ -47,7 +47,7 @@ export function journeyHero(highlights,m,medieval){
     <p class="olda-hero-sub">${message}</p>${sessionChecks(last)}</div>`;
 }
 
-const setLabel=top=>top?`${top.weight?amount(top.weight)+' kg':'vlastní váha'}${top.reps?' × '+top.reps:''}${top.repsPerSide?'<small>'+sideText(top.repsPerSide)+'</small>':''}`:'—';
+const setLabel=top=>top?`${top.weight?amount(top.weight)+' kg':'vlastní váha'}${top.reps?' × '+top.reps+(top.unit==='sec'?' s':''):''}${top.repsPerSide?'<small>'+sideText(top.repsPerSide)+'</small>':''}`:'—';
 export function progressPanel(progress,today){
   if(!progress?.rows.length)return '';
   const {rows,date,together}=progress;

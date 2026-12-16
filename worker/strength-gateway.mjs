@@ -1,4 +1,5 @@
 import tempo from './index.mjs';
+import {linkedStrength} from './legend-gateway.mjs';
 
 export default {
   async fetch(request,env,ctx) {
@@ -17,7 +18,8 @@ export default {
       if(url.pathname==='/index.html')url.pathname='/';
       return tempo.fetch(new Request(url,request),env,ctx);
     }
-    if(['/','/index.html','/manifest.webmanifest','/service-worker.js','/api/strength'].includes(path)||path.startsWith('/sila/')){
+    if(path==='/api/strength')return linkedStrength(request,env);
+    if(['/','/index.html','/manifest.webmanifest','/service-worker.js'].includes(path)||path.startsWith('/sila/')){
       return env.SILA_SERVICE.fetch(request);
     }
     return tempo.fetch(request,env,ctx);

@@ -18,6 +18,18 @@ Síla má vlastní úložiště `/api/strength`. Přihlášení ITFIT a shodné 
 
 Pro porovnání výkonů se používá `exerciseId` nebo přesná shoda názvu či známého synonyma. Částečné shody slouží jen k hledání. Pole `reps` vždy udává celkový počet opakování v sérii. Volitelné `repsPerSide` označuje stejný počet opakování na každou stranu a jeho dvojnásobek se musí rovnat `reps`. Do objemu se započítá jen celkový počet.
 
+## Legend Gym v obou denících
+
+V Oldově aplikaci otevře majitel **Více → Legend Gym → Propojit se Sílou**. Při prvním otevření Síly se přihlásí stejným účtem ITFIT. Každý web má vlastní přihlášení na 14 dní. Vypnutí zachová obě kopie už přenesených tréninků. Propojení je ve výchozím stavu vypnuté. Trenér je nemůže zapnout ani přes import zálohy nebo změnu sdíleného deníku. Oprávnění platí pouze pro aktuální dvojici účtů v `diary_links`.
+
+Od data zapnutí podle pražského času se počítají jen samostatné dokončené silové tréninky. V Síle vyplň místo **Legend** nebo **Legend Gym**. V Oldově deníku stačí u příslušného dne v plánu potvrdit účast nebo v samostatném tréninku označit **Legend Gym**. Společné tréninky, koncepty, programy, fotky, volný text poznámek, souřadnice a pracovní agenda se nekopírují. Přenáší se datum, délka, názvy cviků, pracovní série, počty opakování nebo sekund, zátěž, mobilita a YTWL. Síla má u jednostranných cviků počet za jednu stranu, Olda součet za obě. Pro rovnoměrné rozdělení musí být součet sudý.
+
+Brána Síly zpracuje uložené změny během načtení deníku, návratu do aplikace a po úspěšném zápisu. Vlastní služba Síly stále ověřuje přístup i revizi. Šifrovaná spojení obou aplikací nepřenášejí přihlašovací údaje mezi weby. Služba používá jen svou dosavadní vazbu `SILA_SERVICE`. Staré přihlášení, neshoda vlastníka, nepovolený účet nebo změna trenéra přenos zastaví.
+
+Tabulka `legend_links` drží stav propojení, přiřazení ID a otisky naposledy sjednocených údajů. Jednoznačnou účast lze doplnit o cviky i později. Při rozdílných souběžných změnách se zachovají obě verze. Majitel uvidí upozornění ve Více. Smazání se na druhý web nepřenáší. Změny sdíleného deníku se zálohují v `diary_history`. Testy `tests/legend-sync.test.mjs` používají jen dočasná data.
+
+Pro společné vydání přidej do stejného bloku na konci zprávy commitu `ITFIT-Gateway: legend` a `ITFIT-Deploy: olda`. Cloudflare nejdřív ověří stávající službu a databázi, potom nasadí bránu a klienta. Samotné `ITFIT-Deploy: olda` dál aktualizuje jen osobní web.
+
 ## Model a převod
 
 Volitelná pole zahrnují série, opakování, zátěž, společný trénink, příznak neznámého času, energii, vlastní definice návyků, vlastní údaje a osobní plán. Sdílejí se také fotografie, místa, pohybové vzory, split, týdenní plán, cíle, moduly a období klidu. Validace i JSON zálohy zachovávají tato pole.

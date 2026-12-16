@@ -133,6 +133,7 @@ export function sessionGroups(entry) {
     const key=known?.key||normalizeName(name)||`#${groups.length}`,last=groups.at(-1);
     const item={sets:row.sets,reps:row.reps??null,weight:row.weight??null};
     if(row.repsPerSide)item.repsPerSide=row.repsPerSide;
+    if(row.unit==='sec')item.unit='sec';
     if(last&&last.key===key)last.rows.push(item);else groups.push({key,name,pattern:known?.pattern||row.pattern,rows:[item]});
   }
   return groups;
@@ -151,7 +152,7 @@ function performanceGroups(entry){
 }
 
 // Old imports sometimes have just the name. Never treat missing values as a performance.
-const top=rows=>rows.filter(r=>Number(r.sets)>0&&(Number(r.reps)>0||Number(r.weight)>0)).reduce((best,row)=>{const weight=row.weight??0,reps=row.reps??0;return !best||weight>best.weight||weight===best.weight&&reps>best.reps?{weight,reps,sets:row.sets,...(row.repsPerSide?{repsPerSide:row.repsPerSide}:{})}:best;},null);
+const top=rows=>rows.filter(r=>Number(r.sets)>0&&(Number(r.reps)>0||Number(r.weight)>0)).reduce((best,row)=>{const weight=row.weight??0,reps=row.reps??0;return !best||weight>best.weight||weight===best.weight&&reps>best.reps?{weight,reps,sets:row.sets,...(row.unit==='sec'?{unit:'sec'}:{}),...(row.repsPerSide?{repsPerSide:row.repsPerSide}:{})}:best;},null);
 const better=(a,b)=>!b||a.weight>b.weight||a.weight===b.weight&&a.reps>b.reps;
 
 /** Every named exercise over time with its heaviest set per session and honest records. */
@@ -203,7 +204,7 @@ export function saveSession(state,draft,today=localDate()) {
         continue;
       }
       if(!Number.isInteger(sets)||sets<1||sets>100||!Number.isInteger(reps)||reps<0||reps>10000||!Number.isFinite(weight)||weight<0||weight>1500)throw new Error(`U cviku ${name} zadej série 1–100, opakování a kila.`);
-      rows.push({...exercise,sets,reps,weight:Math.round(weight*100)/100,...(row.repsPerSide!=null?{repsPerSide:row.repsPerSide}:{})});
+      rows.push({...exercise,sets,reps,...(row.unit==='sec'?{unit:'sec'}:{}),weight:Math.round(weight*100)/100,...(row.repsPerSide!=null?{repsPerSide:row.repsPerSide}:{})});
     }
   }
   let base=draft.id?state.entries.find(entry=>entry.id===draft.id):null;
@@ -220,6 +221,8 @@ export function saveSession(state,draft,today=localDate()) {
   const energy=draft.energy==null||draft.energy===''?null:Number(draft.energy);
   const input={...(base||{}),id:base?.id||`olda-${draft.date}-${Math.random().toString(36).slice(2,9)}`,type:base?base.type:'strength',date:draft.date,together,
     title:base?.title||(together?'Společný trénink':'Trénink sám'),note:String(draft.note??base?.note??'').trim(),energy,createdAt:base?.createdAt||new Date().toISOString()};
+  if(!together&&draft.legendGym!==undefined)input.legendGym=draft.legendGym;
+  if(!together&&draft.legendGym&&!base)input.title='Legend Gym';
   for(const flag of ['didMobility','didYtwl']){
     if(draft[flag]!==undefined)input[flag]=draft[flag];
   }

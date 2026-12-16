@@ -125,7 +125,23 @@ export async function deployOriginalOlda({api,database,accountId,token}) {
 export function requestedTarget(execute=spawnSync) {
   const target=execute('git',['log','-1','--format=%(trailers:key=ITFIT-Deploy,valueonly)'],{cwd:ROOT,encoding:'utf8'});
   if(target.status!==0)throw new Error('Nelze ověřit cíl nasazení z posledního commitu.');
-  return target.stdout.trim();
+  if(target.stdout.trim()!=='olda')return target.stdout.trim();
+  const gateway=execute('git',['log','-1','--format=%(trailers:key=ITFIT-Gateway,valueonly)'],{cwd:ROOT,encoding:'utf8'});
+  if(gateway.status!==0)throw new Error('Nelze ověřit cíl nasazení Síly.');
+  return gateway.stdout.trim()==='legend'?'olda-legend':'olda';
+}
+
+// A joint release reuses the existing gateway and the existing shared database.
+// Do not create projects, attach domains or change bindings when deploying the link.
+export async function legendTargets(api){
+  const databases=await api(`/d1/database?name=${DATABASE}&per_page=100`);
+  const database=databases.find(item=>item.name===DATABASE);
+  const project=await api(`/pages/projects/${PROJECT}`);
+  const config=project?.deployment_configs?.production;
+  if(!database?.uuid||project.name!==PROJECT||project.subdomain!==PROJECT+'.pages.dev'||
+     config?.d1_databases?.DB?.id!==database.uuid||config?.services?.SILA_SERVICE?.service!==STRENGTH_SERVICE)
+    throw new Error('Propojení vyžaduje stávající bránu Síly a stejný deník ITFIT.');
+  return {database,project};
 }
 export async function deployPages({accountId,token}) {
   const api=cloudflareAPI(accountId,token);
@@ -137,7 +153,7 @@ export async function deployPages({accountId,token}) {
     return deployOriginalOlda({api,database,accountId,token});
   }
   console.log('[Moje tempo] Krok: samostatná databáze D1 a projekt Pages');
-  const {database,project}=await ensureProject(api);
+  const {database,project}=target==='olda-legend'?await legendTargets(api):await ensureProject(api);
   const strength=project.deployment_configs?.production?.services?.SILA_SERVICE?.service===STRENGTH_SERVICE;
   console.log('[Moje tempo] Krok: sestavení serverové části pro Pages');
   const stage=await preparePages({strength});
@@ -152,8 +168,10 @@ export async function deployPages({accountId,token}) {
     if(result.stdout)process.stdout.write(hideSecrets(result.stdout,environment));
     if(result.stderr)process.stderr.write(hideSecrets(result.stderr,environment));
     if(result.status!==0)throw wranglerFailure(result,environment);
-    console.log('[Moje tempo] Krok: připojení moje.itfit.cz k projektu Pages');
-    await attachDomain(api);
+    if(target!=='olda-legend'){
+      console.log('[Moje tempo] Krok: připojení moje.itfit.cz k projektu Pages');
+      await attachDomain(api);
+    }
     // A gateway-only release does not publish a new version of the separate coached diary.
     if(target!=='strength-gateway'){
       console.log('[Moje tempo] Krok: původní Oldova aplikace se stejnou D1');

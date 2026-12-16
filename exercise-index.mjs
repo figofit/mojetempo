@@ -59,7 +59,10 @@ const equipment={bw:'vlastní váha',machine:'stroj',barbell:'osa velká činka'
 const shortPattern=new Map(MOVEMENT_PATTERNS.map(p=>[p.id,p.short]));
 const sideArms=new Set(['dumbbell-row','one-cable-row','one-pulldown','iso-chest-press','db-snatch']);
 const sideLegs=new Set(['bulgarian-squat','reverse-lunge','forward-lunge','step-up','split-squat','single-leg-press',
-  'single-leg-extension','standing-leg-curl','single-leg-rdl','glute-kickback','cable-kickback']);
+  'single-leg-extension','standing-leg-curl','single-leg-rdl','cossack-squat','glute-kickback','cable-kickback']);
+const timed=new Set(['plank','side-plank','dead-hang','wall-sit','suitcase-carry','farmer-carry','bear-crawl']);
+export const timedExercise=name=>timed.has(lookupExercise(name)?.id);
+export const legendPlace=value=>['legend','legend gym','gym legend','legendgym'].includes(fold(value));
 export const parts=['Záda','Hrudník','Nohy','Hýždě','Ramena','Paže','Střed těla','Celé tělo'];
 
 const byId=new Map(),byName=new Map();

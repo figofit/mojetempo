@@ -349,6 +349,7 @@ export function validateEntry(input, today = localDate()) {
         const detail={pattern:exercise.pattern,sets:exercise.sets,name:(exercise.name||'').trim()};
         if(exercise.setsUnknown===true)detail.setsUnknown=true;
         for(const [key,max] of [['reps',10000],['weight',1500]])if(exercise[key]!==undefined&&exercise[key]!==null){const n=Number(exercise[key]);if(!Number.isFinite(n)||n<0||n>max||key==='reps'&&!Number.isInteger(n))errors.push('Neplatné opakování nebo zátěž.');else detail[key]=n;}
+        if(exercise.unit==='sec')detail.unit='sec';
         if(exercise.exerciseId!==undefined){
           if(typeof exercise.exerciseId!=='string'||!EXERCISE_CATALOG.some(x=>x.id===exercise.exerciseId)&&!/^custom-[A-Za-z0-9-]{1,80}$/.test(exercise.exerciseId))errors.push('Neplatný cvik z knihovny.');
           else detail.exerciseId=exercise.exerciseId;
