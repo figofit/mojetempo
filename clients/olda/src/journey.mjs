@@ -1,5 +1,6 @@
-import {realm,roman} from '../../../realm.mjs';
-import {exerciseTimeline,sessionGroups} from '../../../week-log.mjs';
+import {FIRST_WONDER,raisesWonder,realm,roman} from '../../../realm.mjs';
+import {isTraining} from '../../../domain.mjs';
+import {exerciseTimeline,jointHighlights,sessionGroups} from '../../../week-log.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stamp=date=>`${+date.slice(8)}. ${+date.slice(5,7)}.`;
@@ -38,8 +39,8 @@ export function journeyHero(highlights,m,medieval){
   if(!celebrate&&!returning)return '';
   const count=m.ordinals.get(last.id)||m.count;
   const {left,goal}=realm(count);
-  const title=celebrate?(medieval?'Div světa stojí!':'Máme jich 150!'):(medieval?'Návrat do říše':'Zase spolu');
-  const message=celebrate?'Oldo, tohle je náš 150. společný trénink.':`Po ${gap} dnech zase spolu.${goal==='Div světa'?' Do Divu světa '+(left===1?'zbývá':left<=4?'zbývají':'zbývá')+' '+left+' '+heading(left)+'.':''}`;
+  const title=celebrate?(medieval&&raisesWonder(count)?'Div světa stojí!':count===10?'První desítka!':'Další desítka!'):(medieval?'Návrat do říše':'Zase spolu');
+  const message=celebrate?`Oldo, tohle je náš ${count}. společný trénink.${returning?' Po '+gap+' dnech zase spolu.':''}`:`Po ${gap} dnech zase spolu.${goal==='Div světa'?' Do Divu světa '+(left===1?'zbývá':left<=4?'zbývají':'zbývá')+' '+left+' '+heading(left)+'.':''}`;
   return `<div class="olda-hero-copy celebration"><p class="journey-rule">${stamp(last.date)} <i>✦</i> SPOLEČNÝ TRÉNINK</p>
     <h1 class="olda-hero-title"><span>${title}</span><strong>#${count}</strong>${medieval?`<small class="olda-roman" aria-hidden="true">${roman(count)}</small>`:''}</h1>
     <p class="olda-hero-sub">${message}</p>${sessionChecks(last)}</div>`;
@@ -67,18 +68,59 @@ export function progressPanel(progress,today){
     <p class="olda-hint">Nejtěžší série v každém tréninku. ★ označuje osobní rekord.</p></section>`;
 }
 
-export function milestoneCard(entry,state,ctx){
+const camera='<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/><path d="M18 9h1"/></svg>';
+
+export function photoReminder({nextPhoto,untilPhoto},link=true){
+  const soon=untilPhoto===1;
+  const when=soon?'Příště se spolu vyfoťte':`Za ${untilPhoto} ${word(untilPhoto,'společný trénink','společné tréninky','společných tréninků')}`;
+  const content=`${camera}<span><b>Další společná fotka #${nextPhoto}</b><small>${when}</small></span>`;
+  return link?`<a class="photo-reminder${soon?' photo-soon':''}" href="#chronicle">${content}<strong>Kronika ›</strong></a>`:
+    `<div class="photo-reminder${soon?' photo-soon':''}">${content}</div>`;
+}
+
+export function photoField(number,file,photoId){
+  const label=file?esc(file.name):photoId?'Fotka je uložená':'Vyfotit se nebo vybrat fotku';
+  return `<label class="session-photo">
+    ${camera}<span>Společná fotka k #${number}<small>${label}</small></span>
+    <b>${file||photoId?'Změnit':'Přidat'}</b>
+    <input type="file" accept="image/jpeg,image/png,image/webp" data-session-photo aria-label="Společná fotka k #${number}">
+  </label>`;
+}
+
+export function milestoneCard({entry,number},state,ctx,{inAlbum=false}={}){
   const since=state.settings.trainingHistory?.startDate?.slice(0,4);
-  const timeline=exerciseTimeline(state.entries,{today:entry.date});
-  const records=timeline.reduce((n,i)=>n+i.records,0);
+  const wonder=raisesWonder(number);
   const sets=sessionGroups(entry).flatMap(g=>g.rows).reduce((n,r)=>n+Number(r.sets||0),0);
-  return `<section class="olda-card wonder-card">
-    <div class="journey-rule">${since?'SPOLU OD ROKU '+since+' <i>✦</i> ':''}${stamp(entry.date)} ${entry.date.slice(0,4)}</div>
-    <h2>150 společných tréninků</h2>
-    <p>První Div světa je postavený. Vítej v Království, Oldo!</p>
-    ${entry.photoId?`<img data-photo="${esc(entry.photoId)}" alt="Olda a Michal při 150. tréninku">`:''}
+  let recap='';
+  if(wonder&&!inAlbum){
+    const timeline=exerciseTimeline(state.entries,{today:entry.date});
+    const records=timeline.reduce((n,i)=>n+i.records,0);
+    recap=`<div class="wonder-numbers"><span><b>${timeline.length}</b>${word(timeline.length,'cvik','cviky','cviků')} v deníku</span><span><b>${records}</b>${word(records,'rekord','rekordy','rekordů')} do #${number}</span><span><b>${sets||'—'}</b>${word(sets,'série','série','sérií')} při #${number}</span></div>`;
+  }
+  const action=isTraining(entry)?'olda-session':'edit';
+  return `<section class="olda-card wonder-card${inAlbum?' photo-memory':''}${wonder?' is-wonder':''}">
+    <div class="journey-rule">${since&&!inAlbum?'SPOLU OD ROKU '+since+' <i>✦</i> ':''}${stamp(entry.date)} ${entry.date.slice(0,4)}</div>
+    <h2>${inAlbum?'Spolu #'+number:number+' společných tréninků'}</h2>
+    ${wonder?`<p>${number===FIRST_WONDER?'První Div světa je postavený. Vítej v Království, Oldo!':'Další Div světa stojí!'}</p>`:''}
+    ${entry.photoId?`<img data-photo="${esc(entry.photoId)}" alt="Olda a Michal při ${number}. tréninku">`:
+      `<div class="photo-space">${camera} <span>${ctx.canWrite?'Společnou fotku můžete doplnit i později.':'Místo pro společnou fotku'}</span></div>`}
     ${entry.note?`<blockquote>${esc(entry.note)}</blockquote>`:''}
-    <div class="wonder-numbers"><span><b>${timeline.length}</b>${word(timeline.length,'cvik','cviky','cviků')} v deníku</span><span><b>${records}</b>${word(records,'rekord','rekordy','rekordů')} do #150</span><span><b>${sets||'—'}</b>${word(sets,'série','série','sérií')} při #150</span></div>
-    <div class="wonder-buttons"><a class="olda-link" href="#stats">Naše cesta po letech ›</a>${ctx.canWrite?`<button type="button" class="button secondary" data-action="olda-session" data-id="${esc(entry.id)}">Fotka a vzkaz k #150</button>`:''}</div>
+    ${inAlbum?sessionChecks(entry):recap}
+    <div class="wonder-buttons">
+      ${!inAlbum?'<a class="olda-link" href="#chronicle">Naše fotky v kronice ›</a>':''}
+      ${wonder?'<a class="olda-link" href="#stats">Naše cesta po letech ›</a>':''}
+      ${ctx.canWrite?`<button type="button" class="button secondary" data-action="${action}" data-id="${esc(entry.id)}">Fotka a vzkaz k #${number}</button>`:''}
+    </div>
   </section>`;
+}
+
+export function photoChronicle(state,ctx){
+  const highlights=jointHighlights(state,ctx.today);
+  const ids=new Set(highlights.milestones.map(m=>m.entry.id));
+  const cards=highlights.milestones.map(m=>milestoneCard(m,state,ctx,{inAlbum:true})).join('');
+  return {ids,html:`<section class="photo-album" aria-label="Naše desítky">
+    <div class="photo-intro"><div><h2>Naše desítky</h2><p>Jedna společná fotka po každých deseti trénincích.</p></div>
+    ${photoReminder(highlights,false)}</div>
+    ${cards?`<div class="photo-grid">${cards}</div>`:''}
+  </section>`};
 }

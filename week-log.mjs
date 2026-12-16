@@ -269,13 +269,21 @@ export function moveExercise(groups,from,to) {
   return next;
 }
 
+// Photos follow every tenth shared session. A solo visit never advances this counter.
+export const photoDue=number=>Number.isSafeInteger(number)&&number>0&&number%10===0;
+
 export function jointHighlights(state,today=localDate(),m=meeting(state,today)) {
   const sessions=state.entries.filter(e=>isJointTraining(e)&&e.date<=today).sort(byDate);
   const last=sessions.at(-1),prior=sessions.at(-2);
   const gap=last&&prior?Math.round((day(last.date)-day(prior.date))/86400000):0;
-  const milestone=sessions.find(e=>m.ordinals.get(e.id)===150)||null;
+  // Only actual dated records can have an album card, even when the counter starts at an anchor.
+  const milestones=sessions.filter(entry=>photoDue(m.ordinals.get(entry.id)))
+    .reverse().map(entry=>({entry,number:m.ordinals.get(entry.id)}));
+  const milestone=milestones[0]||null;
+  const nextPhoto=m.count+10-m.count%10;
   const recent=last&&last.date>=addDays(today,-6);
-  return {last,prior,gap,milestone,returning:!!(recent&&gap>=21),celebrate:!!(recent&&last===milestone)};
+  return {last,prior,gap,milestones,milestone,nextPhoto,untilPhoto:nextPhoto-m.count,
+    returning:!!(recent&&gap>=21),celebrate:!!(recent&&last===milestone?.entry)};
 }
 
 // One row per exercise in the most recent session with details, compared to its last measured set.

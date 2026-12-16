@@ -1,11 +1,11 @@
 import {bindReorder} from './reorder.mjs';
-import {journeyHero,progressPanel,privateWelcome,milestoneCard,sessionChecks,soloOptions} from './journey.mjs';
-import {moveExercise,plainSession,jointHighlights,sessionProgress} from './week-log.mjs';
+import {journeyHero,progressPanel,privateWelcome,milestoneCard,photoChronicle,photoField,photoReminder,sessionChecks,soloOptions} from './journey.mjs';
+import {moveExercise,plainSession,jointHighlights,photoDue,sessionProgress} from './week-log.mjs';
 import {personalSettings} from './personal.mjs';
 import {localDate,isTraining} from './domain.mjs';
 import {weekGoal,weekSummary,seasonWeeks,seasonTotals,pendingWeeks,answerWeek,setCoachNote,setWeekGoal,meeting,exerciseTimeline,recordFor,lastTemplate,saveSession,sessionGroups,patternFor,exerciseNames,mondayOf,addDays,normalizeName,ENERGY,PING_CARDIO,ping,unping,dayRecord,isPing,setMeetingTime,meetingCalendar,recordsBy} from './week-log.mjs';
 import {trainingRoutineWeek,answerTraining} from './training-routine.mjs';
-import {realm,raisesWonder,roman,medievalValue,hasColor} from './realm.mjs';
+import {FIRST_WONDER,realm,raisesWonder,roman,medievalValue,hasColor} from './realm.mjs';
 import {habitDefinitions,habitSettings,toggleHabit} from './habits.mjs';
 import {AREAS,OWNERS,addQuest,updateQuest,removeQuest,quickRequest,questLists,agenda,addLog,removeLog,lastLogByArea,saveLink,removeLink,setGreeting,greetingFor,reviewYear,reviewSeason,yearReview} from './collab.mjs';
 const original=window.OldaOriginal;
@@ -282,7 +282,7 @@ function renderStreda(state,account,ctx) {
   const eventCopy=journeyHero(highlights,m,medieval());
   const hero=`<section class="olda-hero citadel ${eventCopy?'is-celebrating':''}">${eventCopy||`<div class="olda-hero-copy"><p class="eyebrow">${esc(when)}</p><p class="olda-hero-hi">${say('Ahoj','Buď zdráv,')} ${esc(profile.salutation||'Oldo')}.</p><h1 class="olda-hero-title"><span>Společný trénink</span><strong>#${todayOrdinal||m.next}</strong>${medieval()?`<small class="olda-roman" aria-hidden="true">${roman(todayOrdinal||m.next)}</small>`:''}</h1><p class="olda-hero-sub">${m.count?`${m.count} ${word(m.count,'společný trénink','společné tréninky','společných tréninků')}${since?' od roku '+since:''}. `:''}${m.todayEntry?'Dnešek je zapsaný.':m.daysUntil===0?`Dnes se vidíme v ${time}.`:`Další se počítá ${DAY_ON[m.weekday]} v ${time}.`}</p></div>`}
     <div class="olda-hero-week">${weekRing(week)}<div><strong>Tento týden ${week.approx&&week.solo>week.soloDated?'≈':''}${week.total} z ${week.target}${week.met?' ★':''}</strong><p class="olda-legend"><span><i class="is-joint"></i>se mnou ${week.joint}×</span><span><i class="is-solo"></i>sám ${week.approx&&week.solo>week.soloDated?'≈':''}${week.solo}×</span>${week.cardio?`<span><i class="is-cardio"></i>kardio ${week.cardio}×</span>`:''}</p>${week.status==='sick'?'<p class="olda-hint">Tento týden nemoc. Nic se nedohání.</p>':''}</div></div>
-    ${meetRow}${noteBlock}${agendaLine}${actions}</section>${noteSheet}${timeSheet}`;
+    ${meetRow}${!highlights.celebrate?photoReminder(highlights,state.settings.modules.includes('chronicle')):''}${noteBlock}${agendaLine}${actions}</section>${noteSheet}${timeSheet}`;
 
   // The week being answered stays on screen until Michal moves on, even after the first tap.
   const sticky=askWeek&&askWeek<mondayOf(today)?weekSummary(state,askWeek,today,goal):null;
@@ -421,8 +421,10 @@ function renderSpolu(state,account,ctx) {
   const greetingEditor=ctx.canWrite?`<details class="olda-greeting-editor"><summary>${wish?'Upravit přání':'Napsat Oldovi přání'}</summary><p class="olda-hint">Ukáže se nahoře na Středě a v roční kartě. Prázdný text přání smaže.</p><form class="olda-form" data-olda-form="greeting"><label class="form-field">Přání<textarea name="text" maxlength="1500" rows="6" placeholder="Oldo, …">${esc(wish?.text)}</textarea></label><label class="form-field">Ukázat od<input type="date" name="from" value="${wish?.from||draftFrom}"></label><label class="form-field">Do<input type="date" name="until" value="${wish?.until||`${Number(draftFrom.slice(0,4))+1}-01-06`}"></label><button type="button" class="button primary" data-action="olda-greeting-save">Uložit přání</button></form></details>`:'';
   const gifts=`<section class="olda-card"><p class="eyebrow">OD MICHALA</p><nav class="olda-list" aria-label="Od Michala">${lead?'':`<button class="olda-row" popovertarget="olda-year-sheet"><span class="olda-row-icon">${ctx.icon('sparkles')}</span><span>Náš rok ${year}<small>Tréninky, rekordy, questy a web</small></span><span class="olda-chev">›</span></button>`}<a class="olda-row" href="https://mobilita.itfit.cz/" target="_blank" rel="noopener"><span class="olda-row-icon">${ctx.icon('movement')}</span><span>Atlas mobility<small>Cviky na rozhýbání a hotové sestavy · zdarma</small></span><span class="olda-chev" aria-hidden="true">↗</span></a></nav>${greetingEditor?`<div class="olda-sheet-row">${greetingEditor}</div>`:''}</section>`;
 
-  const anniversary=jointHighlights(state,today).milestone;
-  return head+(anniversary?milestoneCard(anniversary,state,ctx):'')+yearLead+`<div class="olda-columns">${questOfWeek(state,ctx)}${agendaCard}${requests}${questCard}${digital}${gifts}</div>`+yearSheet(state,year,today,greeting)+lockNote(ctx);
+  const highlights=jointHighlights(state,today);
+  const album=highlights.milestones.filter((m,index)=>index===0||m.number===FIRST_WONDER)
+    .map(m=>milestoneCard(m,state,ctx)).join('');
+  return head+album+yearLead+`<div class="olda-columns">${questOfWeek(state,ctx)}${agendaCard}${requests}${questCard}${digital}${gifts}</div>`+yearSheet(state,year,today,greeting)+lockNote(ctx);
 }
 
 // --- Projít spolu (dialog) ----------------------------------------------------------------------
@@ -529,20 +531,21 @@ function renderComposer() {
   const state=api.getState(),today=localDate(),m=meeting(state,today);
   const ordinal=draft.id?m.ordinals.get(draft.id):null;
   const template=!draft.groups.length?lastTemplate(state.entries,{together:draft.together,before:draft.date,excludeId:draft.id}):null;
-  const isMilestone=draft.together&&(ordinal===150||(!draft.id&&m.next===150&&draft.date>=(m.last?.date||'')));
+  const number=ordinal??(!draft.id&&draft.date>=(m.last?.date||'')?m.next:null);
+  const isMilestone=draft.together&&photoDue(number);
   const used=new Set(draft.groups.map(g=>normalizeName(g.name)));
   const frequent=exerciseTimeline(state.entries,{today}).sort((a,b)=>b.sessions.length-a.sessions.length).filter(item=>!used.has(item.key)).slice(0,8);
   dialog.innerHTML=`<form class="olda-session-form"><header class="olda-session-head"><div><p class="eyebrow">${DAY_NAME[weekdayOf(draft.date)].toUpperCase()} ${stamp(draft.date)}${draft.date===today?' · DNES':''}</p><h2 id="olda-session-title">${draft.together?(ordinal?`Společný trénink #${ordinal}`:!draft.id&&draft.date>=(m.last?.date||'')?`Společný trénink #${m.next}`:'Společný trénink'):'Trénink bez Michala'}</h2></div><button type="button" class="olda-round" data-olda="close" aria-label="Zavřít">×</button></header>
     <div class="olda-session-body"><div class="olda-session-meta">${quickSolo?'<span class="olda-tag">Účast potvrzená</span>':`<div class="olda-seg" role="group" aria-label="S kým"><button type="button" data-olda="together" data-value="1" aria-pressed="${draft.together}">S Michalem</button><button type="button" data-olda="together" data-value="0" aria-pressed="${!draft.together}">Sám</button></div>`}<label class="olda-date">Den<input type="date" ${quickSolo?'disabled':''} data-olda-field="date" value="${draft.date}" max="${today}"></label></div>
     <div class="session-checks" role="group" aria-label="Součást tréninku">${[['didMobility','Mobilita'],['didYtwl','YTWL']].map(([key,title])=>`<label><input type="checkbox" data-session-check="${key}" ${draft[key]?'checked':''}><span>${title}</span></label>`).join('')}</div>
+    ${isMilestone?photoField(number,photoFile,draft.photoId):''}
     ${template?.groups.length?`<button type="button" class="olda-template" data-olda="template"><b>↺ ${template.together?(draft.together?'Zopakovat minulý společný trénink':'Převzít cviky ze společného tréninku'):'Převzít minulý samostatný trénink'}</b><small>${DAY_SHORT[weekdayOf(template.date)]} ${stamp(template.date)} · ${template.groups.map(g=>esc(g.name)).slice(0,4).join(', ')}${template.groups.length>4?'…':''}</small></button>`:''}
     <span class="order-status" role="status" aria-live="polite"></span><div class="olda-ex-list">${draft.groups.map(exerciseCard).join('')}</div>
     <div class="olda-add-ex"><input data-olda-new list="olda-ex-names" placeholder="Přidat cvik…" aria-label="Přidat cvik" maxlength="120"><button type="button" class="button secondary" data-olda="add">Přidat</button></div>
     ${frequent.length?`<div class="olda-quick">${frequent.map(item=>`<button type="button" class="olda-chip-btn" data-olda="add-name" data-name="${esc(item.name)}">+ ${esc(item.name)}</button>`).join('')}</div>`:''}
     <datalist id="olda-ex-names">${exerciseNames(state.entries).map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist>
     <fieldset class="olda-energy"><legend>Jak se Olda cítil</legend>${[1,2,3,4,5].map(n=>`<button type="button" data-olda="energy" data-value="${n}" aria-pressed="${draft.energy===n}"><b>${'●'.repeat(n)}</b><span>${ENERGY[n]}</span></button>`).join('')}</fieldset>
-    ${isMilestone?`<label class="session-photo">Společná fotka k #150 <small>${photoFile?esc(photoFile.name):draft.photoId?'Fotka je uložená':'Volitelné · JPG, PNG nebo WebP'}</small><input type="file" accept="image/jpeg,image/png,image/webp" data-session-photo></label>`:''}
-    <label class="olda-note-field">${isMilestone?'Vzkaz k 150. tréninku':'Poznámka'}<textarea data-olda-field="note" maxlength="4000" rows="3" placeholder="Co jsme řešili, co šlo dobře, na co příště">${esc(draft.note)}</textarea></label>
+    <label class="olda-note-field">${isMilestone?`Vzkaz k ${number}. tréninku`:'Poznámka'}<textarea data-olda-field="note" maxlength="4000" rows="3" placeholder="Co jsme řešili, co šlo dobře, na co příště">${esc(draft.note)}</textarea></label>
     <p class="olda-mini-link">Na rozcvičení nebo protažení: <a href="https://mobilita.itfit.cz/" target="_blank" rel="noopener">Atlas mobility ↗</a></p>
     <p class="inline-error" id="olda-session-error" role="alert"></p></div>
     <footer class="olda-session-foot"><button type="button" class="button secondary" data-olda="close">Zrušit</button><button type="button" class="button primary" data-olda="save" id="olda-session-save">${saveLabel()}</button></footer></form>`;
@@ -649,7 +652,9 @@ dialog.addEventListener('change',event=>{
   if(el.matches('[data-session-check]')){draft[el.dataset.sessionCheck]=el.checked;dirty=true;return;}
   if(el.matches('[data-session-photo]')){
     photoFile=el.files[0]||null;dirty=true;
-    el.closest('label').querySelector('small').textContent=photoFile?.name||(draft.photoId?'Fotka je uložená':'Volitelné · JPG, PNG nebo WebP');
+    const label=el.closest('label');
+    label.querySelector('small').textContent=photoFile?.name||(draft.photoId?'Fotka je uložená':'Vyfotit se nebo vybrat fotku');
+    label.querySelector('b').textContent=photoFile||draft.photoId?'Změnit':'Přidat';
     return;
   }
   if(el.matches('[data-olda-field="date"]')&&el.value){draft.date=el.value;dirty=true;refreshPrevious();renderComposer();return;}
@@ -834,6 +839,7 @@ const actions={
 
 window.ITFIT_ORIGINAL={
   routes,
+  photoChronicle,
   views:{lifts:'Cviky',together:'Spolu'},
   moreViews:['plan','modules','settings','diary','chronicle'],
   nav:{overview:'flame',stats:'calendar',lifts:'dumbbell',together:'sparkles',more:'layers'},
@@ -848,7 +854,7 @@ window.ITFIT_ORIGINAL={
   more(state,account,ctx) {
     const item=(href,symbol,title,text)=>`<a class="olda-row" href="${href}"><span class="olda-row-icon">${ctx.icon(symbol)}</span><span>${title}<small>${text}</small></span><span class="olda-chev">›</span></a>`;
     return `<div class="olda-hello"><p class="eyebrow">NASTAVENÍ A NÁSTROJE</p><h1>Více</h1></div>
-      <nav class="olda-list" aria-label="Deník">${item('#diary','book','Všechny zápisy','Každý pohyb podle data, kardio, kolo, chůze')}${item('#chronicle','image','Kronika','Fotky a speciální momenty')}</nav>
+      <nav class="olda-list" aria-label="Deník">${item('#diary','book','Všechny zápisy','Každý pohyb podle data, kardio, kolo, chůze')}${item('#chronicle','image','Kronika','Každý desátý společný trénink, fotky a další vzpomínky')}</nav>
       <nav class="olda-list" aria-label="Od Michala"><a class="olda-row" href="https://mobilita.itfit.cz/" target="_blank" rel="noopener"><span class="olda-row-icon">${ctx.icon('movement')}</span><span>Atlas mobility<small>Cviky na rozhýbání a hotové sestavy · zdarma</small></span><span class="olda-chev" aria-hidden="true">↗</span></a></nav>
       <nav class="olda-list" aria-label="Plán a návyky">${item('#plan','calendar','Tvůj plán','Týdenní rytmus, osobní plán s Michalem')}${item('#modules','layers','Návyky a moduly','Pohyb, regenerace, kroky, vlastní údaje')}${item('#settings','target','Cíle a nastavení','Cíle, volnější režim, poměry sérií')}</nav>
       <nav class="olda-list" aria-label="Vzhled"><button class="olda-row" data-action="olda-skin" aria-pressed="${medieval()}"><span class="olda-row-icon">${ctx.icon('shield')}</span><span>Vzhled: ${medieval()?'Středověk':'Klasický'}<small>${medieval()?'Hrad, éry, suroviny a Div světa. Klepnutím zpět na klasický.':'Zpět na středověký: éry podle společných tréninků, suroviny a Div světa'}</small></span><span class="olda-chev" aria-hidden="true">${medieval()?'✦':'›'}</span></button></nav>

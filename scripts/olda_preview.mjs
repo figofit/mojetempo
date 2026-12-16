@@ -59,11 +59,12 @@ const settings={...DEFAULT_SETTINGS,modules:['movement','steps','chronicle'],
 // Choose an illustrative milestone for a local save. No real diary is read or changed.
 if(process.env.OLDA_PREVIEW==='return'){
   entries.splice(entries.findIndex(e=>e.id==='preview-joint-1202'),1);
-}else if(process.env.OLDA_PREVIEW==='wonder'){
-  settings.jointTrainingAnchor.number=148;
-  settings.trainingHistory.total=148;
-  settings.trainingHistory.years.at(-1).count+=17;
-  settings.trainingHistory.cooperation.years.at(-1).count+=17;
+}else if(['photo','wonder'].includes(process.env.OLDA_PREVIEW)){
+  const delta=process.env.OLDA_PREVIEW==='photo'?7:17;
+  settings.jointTrainingAnchor.number+=delta;
+  settings.trainingHistory.total+=delta;
+  settings.trainingHistory.years.at(-1).count+=delta;
+  settings.trainingHistory.cooperation.years.at(-1).count+=delta;
 }
 personalSettings(settings);
 await db.prepare('UPDATE diaries SET state=? WHERE account_id=?').bind(JSON.stringify({version:1,entries,settings,onboardingComplete:true}),owner.id).run();

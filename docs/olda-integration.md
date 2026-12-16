@@ -63,8 +63,8 @@ Bez účtu s přístupem je vidět jen uvítání. Fotografie, věnování i zá
 - Cviky lze přesouvat za úchyt, šipkami nebo z klávesnice. Přesun zachová všechny série. Volitelné příznaky `didMobility` a `didYtwl` platí pro celý trénink.
 - Účast „Byl jsem“ je hotový samostatný zápis. Doplnění cviků upraví stejný záznam. Pokud chybí vlastní sestava, lze převzít jen názvy ze společného tréninku.
 - Přehled srovná nejtěžší sérii s posledním měřením daného cviku. Historické záznamy bez údajů a první změřený výkon nezakládají rekord.
-- Po pauze aspoň 21 dní je návrat vidět sedm dní od společného tréninku. U čísla 150 se v záložce Spolu natrvalo zobrazí vzpomínka s volitelnou fotkou a vzkazem z poznámky tréninku.
-- Pro ukázku lze spustit místní náhled s proměnnou `OLDA_PREVIEW` nastavenou na `return` nebo `wonder`. Oslava se zobrazí po uložení společného tréninku v ukázkovém deníku.
+- Po pauze aspoň 21 dní je návrat vidět sedm dní od společného tréninku. Každý desátý společný trénink má v Kronice vlastní kartu s volitelnou fotkou a vzkazem z poznámky tréninku. Číslo vychází ze společného pořadí včetně historické kotvy. Číslo 150 zůstává i v záložce Spolu s rekapitulací prvního Divu světa.
+- Pro ukázku lze spustit místní náhled s proměnnou `OLDA_PREVIEW` nastavenou na `return`, `photo` (další společný trénink má číslo 140) nebo `wonder`. Oslava se zobrazí po uložení společného tréninku v ukázkovém deníku.
 
 **Kontroly:** `tests/week-log.test.mjs` ověřuje validaci a slučování, počítání týdnů, výchozí cíl, navázání pořadí na #131, rekordy a zápis bez zdvojení.
 

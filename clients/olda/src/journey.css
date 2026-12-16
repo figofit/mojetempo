@@ -76,9 +76,36 @@ body .welcome {border-radius:28px;display:grid;align-items:center;min-height:cla
 .session-checks label:focus-within,.session-order button:focus-visible {outline:2px solid var(--lime);outline-offset:2px}
 .session-done {gap:6px;margin:5px 0}
 .session-done span{color:var(--lime);font-size:13px;font-weight:700;background:var(--deep);padding:5px 10px;border-radius:50px;border:1px solid var(--line)}
-.session-photo {display:grid;gap:6px;font-weight:700;min-width:0}
-.session-photo small {font-weight:450;color:var(--muted)}
-.session-photo input{width:100%;min-width:0;max-width:100%}
+.photo-reminder,.session-photo,.photo-space{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--deep);color:var(--ink);padding:13px 15px;line-height:1.35}
+.photo-reminder svg,.session-photo svg,.photo-space svg{flex:none;color:var(--lime)}
+.photo-reminder span,.session-photo span{flex:1;min-width:0;font-size:15px;font-weight:700}
+.photo-reminder small,.session-photo small{display:block;color:var(--muted);font-size:13px;font-weight:450;margin-top:3px;overflow-wrap:anywhere}
+.photo-reminder strong,.session-photo b{font-size:14px;color:var(--lime)}
+.photo-reminder{text-decoration:none;grid-column:1/-1}
+body.skin-medieval .citadel .photo-reminder{background:#161015c4;backdrop-filter:blur(8px);color:#fff3dc}
+body.skin-medieval .citadel .photo-reminder small{color:#decdb2}
+a.photo-reminder:hover,.photo-reminder.photo-soon,.session-photo{border-color:var(--lime)}
+.olda-session-body:has(.session-photo){grid-auto-rows:max-content}
+.session-photo{position:relative;cursor:pointer;overflow:clip}
+.session-photo input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.session-photo:focus-within,a.photo-reminder:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.photo-album{display:grid;gap:16px;min-width:0;margin:0 0 24px}
+.photo-intro{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.photo-intro h2{font-size:clamp(24px,4vw,36px);line-height:1.25}
+.photo-intro p{font-size:15px;line-height:1.45;color:var(--muted);margin:5px 0}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr));gap:18px;align-items:start}
+.photo-space{margin:16px 0;border-style:dashed;font-size:14px;color:var(--muted)}
+.photo-grid .photo-memory{min-width:0;margin:0}
+.photo-memory.is-wonder{border-color:var(--lime)}
+.photo-memory .session-done{margin-top:16px}
+.photo-memory .wonder-buttons:not(:has(>*)){display:none}
+.photo-memory .wonder-buttons{margin-top:16px}
+@media(max-width:480px){
+  .photo-reminder,.session-photo{gap:9px;padding:12px}
+  .photo-reminder span,.session-photo span{font-size:14px}
+  .photo-reminder strong,.photo-reminder small{font-size:12px}
+  .photo-intro .photo-reminder{width:100%}
+}
 .solo-options{border:1px solid var(--line-strong);background:var(--deep);padding:14px 16px;border-radius:16px;margin:12px 0}
 .solo-options b,.progress-gain{color:var(--lime)}
 .solo-options p{font-size:14px;line-height:1.5;margin:6px 0 10px;color:var(--muted)}
