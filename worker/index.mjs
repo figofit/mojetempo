@@ -124,7 +124,7 @@ async function api(request,env) {
     if(request.headers.get('Origin')!==new URL(request.url).origin)fail(403,'Požadavek musí přijít z aplikace Moje tempo.');
     if(!path.startsWith('/api/photos/')&&!request.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'Je vyžadován JSON.');
   }
-  if(path==='/api/status'&&method==='GET')return json({available:!!env.DB},200,env.SILA_SERVICE?{'X-ITFIT-Legend':'1'}:{});
+  if(path==='/api/status'&&method==='GET')return json({available:!!env.DB},200,env.SILA_SERVICE?{'X-ITFIT-Legend':'2'}:{});
   if(!env.DB)fail(503,'Databáze zatím není připojená. Místní deník funguje dál.');
   const db=env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
   await initialize(env.DB);

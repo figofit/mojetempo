@@ -7,7 +7,7 @@ const unchanged=async(db,grant,revision)=>{
   const row=await db.prepare(`SELECT 1 AS current FROM legend_links l
     JOIN diary_links d ON d.id='olda' AND d.owner_id=l.owner_id AND d.coach_id=l.coach_id
     JOIN diaries a ON a.account_id=l.owner_id
-    WHERE l.owner_id=? AND l.version=? AND l.enabled=1 AND a.revision=?`)
+    WHERE l.owner_id=? AND l.version=? AND l.enabled IN (1,2,3) AND a.revision=?`)
     .bind(grant.owner_id,grant.version,revision).first();
   return !!row;
 };
@@ -17,7 +17,7 @@ const unchanged=async(db,grant,revision)=>{
 async function commit(db,link,before,serialized,plan){
   const guard=`EXISTS(SELECT 1 FROM legend_links l JOIN diary_links d
     ON d.id='olda' AND d.owner_id=l.owner_id AND d.coach_id=l.coach_id
-    WHERE l.owner_id=? AND l.enabled=1 AND l.version=?)`;
+    WHERE l.owner_id=? AND l.enabled IN (1,2,3) AND l.version=?)`;
   const id=link.owner_id,rev=before.revision,at=Date.now();
   const statements=[];
   if(serialized){
@@ -28,7 +28,7 @@ async function commit(db,link,before,serialized,plan){
       WHERE account_id=? AND revision=? AND ${guard}`).bind(serialized,at,id,rev,id,link.version));
   }
   statements.push(db.prepare(`UPDATE legend_links SET pairs=?,version=version+1,problems=?,checked_at=?,strength_revision=?
-    WHERE owner_id=? AND version=? AND enabled=1 AND ${guard}
+    WHERE owner_id=? AND version=? AND enabled IN (1,2,3) AND ${guard}
     AND EXISTS(SELECT 1 FROM diaries WHERE account_id=? AND revision=? AND state=?)`)
     .bind(plan.pairs,plan.problems,at,plan.remoteRevision,id,link.version,id,link.version,id,rev+Number(!!serialized),serialized||before.state));
   const result=await db.batch(statements);
@@ -94,7 +94,7 @@ export async function linkedStrength(request,env){
     await commit(db,link,before,serialized,plan);
   }catch{
     // Do not turn a successfully saved workout into a failed save or log the diary.
-    if(link)await db.prepare('UPDATE legend_links SET problems=1 WHERE owner_id=? AND version=? AND enabled=1')
+    if(link)await db.prepare('UPDATE legend_links SET problems=1 WHERE owner_id=? AND version=? AND enabled IN (1,2,3)')
       .bind(link.owner_id,link.version).run().catch(()=>{});
   }
   return result;

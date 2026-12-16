@@ -212,3 +212,7 @@ button.olda-ex-name{display:flex;justify-content:space-between;align-items:cente
 .legend-panel .legend-actions .button {min-height:44px}
 .legend-choice {grid-template-columns:auto 1fr;align-items:center}
 .legend-choice small {font-size:12px}
+.legend-panel .sila-option {display:flex;align-items:flex-start;gap:12px;padding:13px;border-radius:14px;border:1px solid #94826966;cursor:pointer}
+.legend-panel .sila-option:has(input:checked) {border-color:#d4a961;background:#c8953e12}
+.legend-panel .sila-option input {width:21px;height:21px;flex-shrink:0;accent-color:#e2af55;margin:1px 0}
+.legend-panel .sila-option b {display:block;margin-bottom:4px}

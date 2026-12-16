@@ -196,3 +196,70 @@ test('only an explicit paired release uses the two existing bindings, with no DN
   production.services.SILA_SERVICE.service='wrong';
   await assert.rejects(()=>legendTargets(api));
 });
+
+function coached(date=day){
+  const first={...workout('2026-02-20'),id:'older',together:true,legendGym:false};
+  const session={...workout(date),id:'joint',together:true,legendGym:false,didMobility:true,didYtwl:true,photoId:'secret-image',title:'Private topic'};
+  const diary=state(first,session);
+  diary.settings.jointTrainingAnchor={entryId:first.id,number:21};
+  diary.settings.workLog=[{text:'Private business'}];
+  return diary;
+}
+
+test('historical coached workouts have real ordinals, no invented sessions, no private text and no reverse edits',async()=>{
+  const jointOnly={...grant,enabled:2};
+  const diary=coached();
+  const {strength:remote,diary:unchanged,pairs,problems}=await planLegend(diary,strength(visit()),jointOnly,day);
+  assert.equal(unchanged,null);assert.equal(problems,0);
+  assert.equal(remote.sessions.length,3);
+  assert.deepEqual(remote.sessions.slice(1).map(v=>v.name),['S Michalem #21','S Michalem #22']);
+  assert.doesNotMatch(JSON.stringify(remote.sessions.slice(1)),/private|secret|legend/i);
+  const recent=remote.sessions[2];
+  assert.ok(recent.mobility&&recent.ytwl);assert.equal(recent.rows[0].sets[0].qty,'6');
+  const next=await planLegend(diary,remote,{...jointOnly,pairs},day);
+  assert.equal(next.strength,null);assert.equal(next.diary,null);
+  recent.note='Private strength note';
+  diary.entries[1].workout.exercises[0].weight=17;
+  const edited=await planLegend(diary,remote,{...jointOnly,pairs},day);
+  assert.equal(edited.strength.sessions.length,3);
+  assert.equal(edited.strength.sessions[2].rows[0].sets[0].kg,'17');
+  assert.equal(edited.strength.sessions[2].note,recent.note);
+  edited.strength.sessions[2].rows[0].sets[0].kg='24';
+  const keep=await planLegend(diary,edited.strength,{...jointOnly,pairs:edited.pairs},day);
+  assert.equal(keep.diary,null);assert.equal(keep.strength,null);assert.equal(keep.problems,1);
+  edited.strength.sessions.pop();
+  assert.equal((await planLegend(diary,edited.strength,{...jointOnly,pairs:edited.pairs},day)).strength,null);
+});
+
+test('owner can add coached copies to a legacy Legend grant and opt out of either scope independently',async t=>{
+  const {owner,coach,settings,sync,call,remote}=await setup(t);
+  const choose=(user,legend,joint)=>call('/api/legend-link',user,{enabled:true,legend,joint});
+  const diary=coached(today);
+  delete diary.entries[1].photoId;delete diary.settings.workLog;
+  diary.entries.push(tick(today));
+  assert.equal((await call('/api/diary',coach,{revision:0,state:diary})).status,200);
+  assert.equal((await choose(coach,true,true)).status,403);
+  assert.equal((await choose(owner,false,false)).status,400);
+  assert.equal((await choose(owner,true,'yes')).status,400);
+  const solo=await (await settings(owner,true)).json();
+  assert.ok(solo.legend&&!solo.joint);
+  await sync();assert.equal(remote.state.sessions.length,1);
+  assert.equal(remote.state.sessions[0].place,'Legend Gym');
+  const both=await (await choose(owner,true,true)).json();assert.ok(both.joint&&both.legend);
+  await sync();await sync();
+  assert.equal(remote.state.sessions.length,3);
+  assert.deepEqual(remote.state.sessions.filter(v=>v.name.includes('Michalem')).map(v=>v.name),['S Michalem #21','S Michalem #22']);
+  const justCoach=await (await choose(owner,false,true)).json();assert.ok(!justCoach.legend&&justCoach.joint);
+  remote.state.sessions[0].duration='93';await sync();
+  const saved=await (await call('/api/diary',coach)).json();assert.equal(saved.state.entries[2].duration,0);
+  await settings(owner,false);assert.equal((await (await settings()).json()).enabled,false);
+});
+
+test('a joint record with the same exercises as an existing manual visit is not duplicated',async()=>{
+  const diary=coached();
+  const manual=visit({place:'',name:'Personal title',id:'manual'});
+  const data=await planLegend(diary,strength(manual),{...grant,enabled:3},day);
+  assert.deepEqual(data.strength.sessions[0],manual);
+  assert.equal(data.strength.sessions.length,2);
+  assert.equal(data.diary,null);
+});

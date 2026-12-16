@@ -1,6 +1,7 @@
 // The bridge has a small shared vocabulary. Never spread a source record into
 // the other app: titles, private notes, photos, locations and plans stay local.
-import {validateEntry} from '../domain.mjs';
+import {validateEntry,jointTrainingHistory} from '../domain.mjs';
+import {LEGEND,JOINT} from './legend-link.mjs';
 import {legendPlace,lookupExercise,timedExercise,fold} from '../exercise-index.mjs';
 import {PROGRAMS} from '../program.mjs';
 
@@ -82,8 +83,9 @@ function intoDiary(data,prior,id,today){
   return checked.entry;
 }
 
-function intoStrength(data,prior,id,custom){
-  const out={...(prior||{id,name:'Trénink v Legendu',place:'Legend Gym',created:new Date().toISOString(),note:'',plan:'',day:'',rows:[]}),
+function intoStrength(data,prior,id,custom,jointName=''){
+  const label=jointName?{name:jointName}:{name:'Trénink v Legendu',place:'Legend Gym'};
+  const out={...(prior||{id,...label,created:new Date().toISOString(),note:'',plan:'',day:'',rows:[]}),
     date:data.date,mobility:data.mobility,ytwl:data.ytwl};
   if(data.minutes)out.duration=String(data.minutes);else delete out.duration;
   if(prior&&same(fromStrength(prior).rows,data.rows))return out;
@@ -136,8 +138,9 @@ export async function planLegend(diary,strength,link,today){
   const state=strength||initialState(today);
   if(state.version!==1||!Array.isArray(state.sessions)||!Array.isArray(state.custom))throw new Error('Unsupported strength diary');
   const entries=new Map(diary.entries.map(e=>[e.id,e])),visits=new Map(state.sessions.map(v=>[v.id,v]));
-  const own=e=>e&&e.type==='strength'&&!e.together&&(e.legendGym??legendPlace(e.title))&&eligible(e.date,link.since,today);
-  const gym=v=>v&&legendPlace(v.place)&&eligible(v.date,link.since,today);
+  const modes=link.enabled??LEGEND;
+  const own=e=>(modes&LEGEND)&&e&&e.type==='strength'&&!e.together&&(e.legendGym??legendPlace(e.title))&&eligible(e.date,link.since,today);
+  const gym=v=>(modes&LEGEND)&&v&&!v.id.startsWith('joint-')&&legendPlace(v.place)&&eligible(v.date,link.since,today);
   const pairs=JSON.parse(link.pairs),usedA=new Set(pairs.map(p=>p.a)),usedB=new Set(pairs.map(p=>p.b));
   let diaryChanged=false,strengthChanged=false,problems=0,custom=[...state.custom];
   async function pair(e,v,previous){
@@ -171,7 +174,48 @@ export async function planLegend(diary,strength,link,today){
       return true;
     }catch(error){if(!(error instanceof RangeError))throw error;problems++;return false;}
   }
+  // Coached visits are published from the shared diary only. Never infer a
+  // joint workout from a weekday, create missing history or pair by date alone.
+  if(modes&JOINT){
+    const history=jointTrainingHistory(diary.entries,diary.settings,new Date(today+'T12:00:00Z'));
+    const assigned=new Map(pairs.filter(p=>p.joint).map(p=>[p.a,p]));
+    for(const entry of diary.entries){
+      const ordinal=history.ordinals.get(entry.id);
+      if(!ordinal||entry.together!==true||!['strength','home'].includes(entry.type)||!entry.workout?.exercises?.length)continue;
+      try{
+        const prior=assigned.get(entry.id);
+        if(prior?.manual)continue;
+        const id=prior?.b||'joint-'+await hash(entry.id);
+        const visit=visits.get(id);
+        if(prior&&!visit)continue; // respect a deletion in Síla
+        if(!prior&&usedA.has(entry.id))continue;
+        const data=fromDiary(entry),fingerprint=await hash(data);
+        const title=`S Michalem #${ordinal}`;
+        if(visit){
+          const remote=await hash(fromStrength(visit));
+          // Never overwrite a separate correction from the owner.
+          if(remote!==fingerprint&&remote!==prior?.last){problems++;continue;}
+        }else{
+          ensure(visits.size<12000);
+          // A manually recorded equivalent on this date must not count twice.
+          const existing=state.sessions.find(v=>v.date===entry.date&&!legendPlace(v.place)&&!usedB.has(v.id)&&!v.id.startsWith('joint-')&&
+            v.rows.length&&same(fromStrength(v).rows,data.rows));
+          if(existing){pairs.push({a:entry.id,b:existing.id,joint:true,manual:true,last:fingerprint});usedB.add(existing.id);continue;}
+        }
+        if(!visit||!same(fromStrength(visit),data)){
+          const nextCustom=[...custom];
+          const next=intoStrength(data,visit,id,nextCustom,title);
+          visits.set(id,next);custom=nextCustom;strengthChanged=true;
+        }
+        const item=prior||{a:entry.id,b:id,joint:true};
+        item.last=fingerprint;
+        if(!prior)pairs.push(item);
+        usedB.add(id);
+      }catch(error){if(!(error instanceof RangeError))throw error;problems++;}
+    }
+  }
   for(const item of pairs){
+    if(item.joint)continue;
     const e=entries.get(item.a),v=visits.get(item.b);
     if(!own(e)||!gym(v))continue;
     // A one-tap check-in may already be visible in Síla when the owner logs
