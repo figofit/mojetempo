@@ -1,3 +1,4 @@
+import {sideText} from '../../../exercise-index.mjs';
 import {FIRST_WONDER,raisesWonder,realm,roman} from '../../../realm.mjs';
 import {isTraining} from '../../../domain.mjs';
 import {exerciseTimeline,jointHighlights,sessionGroups} from '../../../week-log.mjs';
@@ -46,7 +47,7 @@ export function journeyHero(highlights,m,medieval){
     <p class="olda-hero-sub">${message}</p>${sessionChecks(last)}</div>`;
 }
 
-const setLabel=top=>top?`${top.weight?amount(top.weight)+' kg':'vlastní váha'}${top.reps?' × '+top.reps:''}`:'—';
+const setLabel=top=>top?`${top.weight?amount(top.weight)+' kg':'vlastní váha'}${top.reps?' × '+top.reps:''}${top.repsPerSide?'<small>'+sideText(top.repsPerSide)+'</small>':''}`:'—';
 export function progressPanel(progress,today){
   if(!progress?.rows.length)return '';
   const {rows,date,together}=progress;

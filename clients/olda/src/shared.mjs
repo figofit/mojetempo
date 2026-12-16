@@ -1,9 +1,11 @@
+import {pickerField,bindPicker} from './picker.mjs';
+import {splitKind,sideText,lookupExercise,exerciseOptions,searchExercises} from './exercise-index.mjs';
 import {bindReorder} from './reorder.mjs';
 import {journeyHero,progressPanel,privateWelcome,milestoneCard,photoChronicle,photoField,photoReminder,sessionChecks,soloOptions} from './journey.mjs';
 import {moveExercise,plainSession,jointHighlights,photoDue,sessionProgress} from './week-log.mjs';
 import {personalSettings} from './personal.mjs';
 import {localDate,isTraining} from './domain.mjs';
-import {weekGoal,weekSummary,seasonWeeks,seasonTotals,pendingWeeks,answerWeek,setCoachNote,setWeekGoal,meeting,exerciseTimeline,recordFor,lastTemplate,saveSession,sessionGroups,patternFor,exerciseNames,mondayOf,addDays,normalizeName,ENERGY,PING_CARDIO,ping,unping,dayRecord,isPing,setMeetingTime,meetingCalendar,recordsBy} from './week-log.mjs';
+import {weekGoal,weekSummary,seasonWeeks,seasonTotals,pendingWeeks,answerWeek,setCoachNote,setWeekGoal,meeting,exerciseTimeline,recordFor,lastTemplate,saveSession,sessionGroups,patternFor,mondayOf,addDays,normalizeName,ENERGY,PING_CARDIO,ping,unping,dayRecord,isPing,setMeetingTime,meetingCalendar,recordsBy} from './week-log.mjs';
 import {trainingRoutineWeek,answerTraining} from './training-routine.mjs';
 import {FIRST_WONDER,realm,raisesWonder,roman,medievalValue,hasColor} from './realm.mjs';
 import {habitDefinitions,habitSettings,toggleHabit} from './habits.mjs';
@@ -90,7 +92,7 @@ const word=(n,one,few,many)=>n===1?one:n>=2&&n<=4?few:many;
 const num=value=>String(Math.round(Number(value)*100)/100).replace('.',',');
 const kg=weight=>weight?`${num(weight)} kg`:'vlastní váha';
 const rowText=row=>!row.sets||(!row.weight&&!row.reps)?'Bez zapsané váhy a opakování':
-  `${row.sets}${row.reps?' × '+row.reps:' sér.'}${row.weight?' · '+num(row.weight)+' kg':''}`;
+  `${row.sets}${row.reps?' × '+row.reps:' sér.'}${row.weight?' · '+num(row.weight)+' kg':''}${row.repsPerSide?' · '+sideText(row.repsPerSide):''}`;
 const bestText=top=>top?kg(top.weight)+(top.reps?' × '+top.reps:''):'';
 let offerId=null;
 
@@ -333,7 +335,7 @@ function renderLifts(state,account,ctx) {
     const values=measured.map(s=>item.best?.weight?s.top.weight:s.top.reps);
     const change=measured.length?measured.at(-1).top.weight-measured[0].top.weight:0;
     const history=`<details class="olda-lift-history"><summary>${esc(item.name)} · celá historie</summary><table class="olda-table"><thead><tr><th>Den</th><th>Série</th><th></th></tr></thead><tbody>${[...item.sessions].reverse().map(s=>`<tr><td>${stamp(s.date)}${s.date.slice(0,4)!==today.slice(0,4)?s.date.slice(0,4):''}${s.together?' · spolu':' · sám'}</td><td>${s.rows.map(rowText).join(', ')}</td><td>${s.record==='weight'||s.record==='reps'?'<b class="olda-star">★</b>':''}</td></tr>`).join('')}</tbody></table></details>`;
-    return `<article class="olda-lift"><div class="olda-lift-head"><h3>${esc(item.name)}</h3>${item.records?`<span class="olda-badge">★ ${item.records}</span>`:''}</div>${item.last.top?`<p class="olda-lift-now"><b>${kg(item.last.top.weight)}</b><small>${item.last.top.reps?'× '+item.last.top.reps:''}</small></p>`:'<p class="olda-hint">Bez zapsané váhy a opakování</p>'}${values.length>1?spark(values):''}${item.best?`<p class="olda-lift-meta">${change?`${change>0?'+':''}${num(change)} kg od ${stamp(measured[0].date)}`:`${measured.length}× změřeno`} · nejvíc ${bestText(item.best)}</p>`:''}${history}</article>`;
+    return `<article class="olda-lift"><div class="olda-lift-head"><h3>${esc(item.name)}</h3>${item.records?`<span class="olda-badge">★ ${item.records}</span>`:''}</div>${item.last.top?`<p class="olda-lift-now"><b>${kg(item.last.top.weight)}</b><small>${item.last.top.reps?'× '+item.last.top.reps:''}${item.last.top.repsPerSide?' · '+sideText(item.last.top.repsPerSide):''}</small></p>`:'<p class="olda-hint">Bez zapsané váhy a opakování</p>'}${values.length>1?spark(values):''}${item.best?`<p class="olda-lift-meta">${change?`${change>0?'+':''}${num(change)} kg od ${stamp(measured[0].date)}`:`${measured.length}× změřeno`} · nejvíc ${bestText(item.best)}</p>`:''}${history}</article>`;
   }).join('');
   const sessions=state.entries.filter(entry=>isTraining(entry)&&entry.date<=today).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,30);
   const actions=ctx.canWrite?`<div class="olda-hero-actions"><button class="button primary" data-action="olda-session" data-mode="joint">${ctx.icon('dumbbell')}Společný trénink</button><button class="button secondary" data-action="olda-session" data-mode="solo">Olda sám</button></div>`:lockNote(ctx);
@@ -502,6 +504,23 @@ const saveLabel=()=>{const t=totals();return t.exercises?`Uložit · ${t.exercis
 function stepper(g,r,key,label,value) {
   return `<span class="olda-step"><button type="button" data-olda="step" data-g="${g}" data-r="${r}" data-k="${key}" data-d="-1" aria-label="Méně: ${label}">−</button><input inputmode="decimal" data-olda-num data-g="${g}" data-r="${r}" data-k="${key}" value="${value==null?'':esc(num(value))}" placeholder="–" aria-label="${label}"><button type="button" data-olda="step" data-g="${g}" data-r="${r}" data-k="${key}" data-d="1" aria-label="Víc: ${label}">+</button><small>${label}</small></span>`;
 }
+function splitButton(group,g,r){
+  const row=group.rows[r];
+  if(!splitKind(group.name)&&!row.repsPerSide)return '';
+  const count=Number(row.reps),ok=Number.isInteger(count)&&count>0&&count%2===0;
+  return `<button type="button" class="side-split" data-olda="sides" data-g="${g}" data-r="${r}" aria-pressed="${!!row.repsPerSide}" ${ok?'':'disabled'}>${ok?(row.repsPerSide?'✓ ':'')+sideText(count/2)+' · '+count+' celkem':'Pro rozdělení zadej sudý počet opakování'}</button>`;
+}
+function updateSplit(g,r,input=null){
+  const row=draft.groups[g].rows[r];
+  // Temporarily clearing the field while typing e.g. 12 → 14 keeps the choice.
+  if(row.repsPerSide||input?.dataset.split){
+    if(input)input.dataset.split='1';
+    if(row.reps>0&&Number.isInteger(row.reps/2))row.repsPerSide=row.reps/2;
+    else delete row.repsPerSide;
+  }
+  const holder=dialog.querySelector(`[data-side-row="${g}-${r}"]`);
+  if(holder)holder.innerHTML=splitButton(draft.groups[g],g,r);
+}
 function exerciseCard(group,g) {
   const prev=previous.get(normalizeName(group.name));
   const hint=!group.name.trim()?'Napiš nebo vyber cvik.':prev?`Minule ${stamp(prev.last.date)} · ${prev.last.rows.map(rowText).join(', ')}${prev.best?' · nejvíc '+bestText(prev.best):''}`:'Poprvé v deníku.';
@@ -510,13 +529,13 @@ function exerciseCard(group,g) {
     <button type="button" data-olda="up" data-g="${g}" aria-label="Posunout ${esc(group.name)} nahoru" ${g===0?'disabled':''}>↑</button>
     <button type="button" data-olda="down" data-g="${g}" aria-label="Posunout ${esc(group.name)} dolů" ${g===draft.groups.length-1?'disabled':''}>↓</button>
   </div>`;
-  return `<article class="olda-ex" data-g="${g}">${sort}<div class="olda-ex-head"><input class="olda-ex-name" data-olda-name="${g}" list="olda-ex-names" value="${esc(group.name)}" placeholder="Název cviku" aria-label="Název cviku" maxlength="120"><span data-badge="${g}">${badge(group)}</span><button type="button" class="olda-x" data-olda="remove" data-g="${g}" aria-label="Odebrat cvik">×</button></div><p class="olda-ex-prev">${esc(hint)}</p>${group.rows.map((row,r)=>`<div class="olda-ex-row">${stepper(g,r,'sets','série',row.sets)}<span class="olda-times">×</span>${stepper(g,r,'reps','opak.',row.reps)}${stepper(g,r,'weight','kg',row.weight)}${group.rows.length>1?`<button type="button" class="olda-x" data-olda="remove-row" data-g="${g}" data-r="${r}" aria-label="Odebrat řádek">×</button>`:''}</div>`).join('')}<button type="button" class="olda-link" data-olda="add-row" data-g="${g}">+ další série s jinou vahou</button></article>`;
+  return `<article class="olda-ex" data-g="${g}">${sort}<div class="olda-ex-head"><button type="button" class="olda-ex-name" data-replace="${g}" aria-label="Změnit cvik ${esc(group.name)}"><span>${esc(group.name)}</span><i aria-hidden="true">✎</i></button><span data-badge="${g}">${badge(group)}</span><button type="button" class="olda-x" data-olda="remove" data-g="${g}" aria-label="Odebrat cvik">×</button></div><p class="olda-ex-prev">${esc(hint)}</p>${group.rows.map((row,r)=>`<div class="olda-ex-row">${stepper(g,r,'sets','série',row.sets)}<span class="olda-times">×</span>${stepper(g,r,'reps','opak.',row.reps)}${stepper(g,r,'weight','kg',row.weight)}${group.rows.length>1?`<button type="button" class="olda-x" data-olda="remove-row" data-g="${g}" data-r="${r}" aria-label="Odebrat řádek">×</button>`:''}</div><div class="side-slot" data-side-row="${g}-${r}">${splitButton(group,g,r)}</div>`).join('')}<button type="button" class="olda-link" data-olda="add-row" data-g="${g}">+ další série s jinou vahou</button></article>`;
 }
 
 function reposition(from,to){
   const next=moveExercise(draft.groups,from,to);
   if(next===draft.groups)return;
-  draft.groups=next;dirty=true;
+  closePicker();draft.groups=next;dirty=true;
   const list=dialog.querySelector('.olda-ex-list');
   list.innerHTML=next.map(exerciseCard).join('');
   const handle=list.querySelector(`[data-grip="${to}"]`);
@@ -525,8 +544,22 @@ function reposition(from,to){
   dialog.querySelector('.order-status').textContent=`${next[to].name} je na pozici ${to+1} z ${next.length}.`;
 }
 bindReorder(dialog,reposition);
+const closePicker=bindPicker(dialog,{
+  settings:()=>api.getState().settings,previous:()=>previous,groups:()=>draft.groups,
+  describe:last=>stamp(last.date)+' · '+last.rows.map(rowText).join(', '),
+  choose:(item,index)=>{
+    if(index<0)return addGroup(item.name);
+    const group=draft.groups[index];
+    if(!group||draft.groups.some((g,i)=>i!==index&&normalizeName(g.name)===normalizeName(item.name)))return;
+    if(splitKind(group.name)!==splitKind(item.name))group.rows.forEach(row=>delete row.repsPerSide);
+    group.name=item.name;group.pattern=item.pattern||patternFor(item.name,api.getState().entries,api.getState().settings);
+    dirty=true;renderComposer();
+    dialog.querySelector(`[data-replace="${index}"]`)?.focus({preventScroll:true});
+  }
+});
 
 function renderComposer() {
+  closePicker();
   const offset=dialog.querySelector('.olda-session-body')?.scrollTop||0;
   const state=api.getState(),today=localDate(),m=meeting(state,today);
   const ordinal=draft.id?m.ordinals.get(draft.id):null;
@@ -541,9 +574,8 @@ function renderComposer() {
     ${isMilestone?photoField(number,photoFile,draft.photoId):''}
     ${template?.groups.length?`<button type="button" class="olda-template" data-olda="template"><b>↺ ${template.together?(draft.together?'Zopakovat minulý společný trénink':'Převzít cviky ze společného tréninku'):'Převzít minulý samostatný trénink'}</b><small>${DAY_SHORT[weekdayOf(template.date)]} ${stamp(template.date)} · ${template.groups.map(g=>esc(g.name)).slice(0,4).join(', ')}${template.groups.length>4?'…':''}</small></button>`:''}
     <span class="order-status" role="status" aria-live="polite"></span><div class="olda-ex-list">${draft.groups.map(exerciseCard).join('')}</div>
-    <div class="olda-add-ex"><input data-olda-new list="olda-ex-names" placeholder="Přidat cvik…" aria-label="Přidat cvik" maxlength="120"><button type="button" class="button secondary" data-olda="add">Přidat</button></div>
+    ${pickerField()}
     ${frequent.length?`<div class="olda-quick">${frequent.map(item=>`<button type="button" class="olda-chip-btn" data-olda="add-name" data-name="${esc(item.name)}">+ ${esc(item.name)}</button>`).join('')}</div>`:''}
-    <datalist id="olda-ex-names">${exerciseNames(state.entries).map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist>
     <fieldset class="olda-energy"><legend>Jak se Olda cítil</legend>${[1,2,3,4,5].map(n=>`<button type="button" data-olda="energy" data-value="${n}" aria-pressed="${draft.energy===n}"><b>${'●'.repeat(n)}</b><span>${ENERGY[n]}</span></button>`).join('')}</fieldset>
     <label class="olda-note-field">${isMilestone?`Vzkaz k ${number}. tréninku`:'Poznámka'}<textarea data-olda-field="note" maxlength="4000" rows="3" placeholder="Co jsme řešili, co šlo dobře, na co příště">${esc(draft.note)}</textarea></label>
     <p class="olda-mini-link">Na rozcvičení nebo protažení: <a href="https://mobilita.itfit.cz/" target="_blank" rel="noopener">Atlas mobility ↗</a></p>
@@ -553,7 +585,7 @@ function renderComposer() {
 }
 
 // A historic name-only exercise stays blank until somebody enters the numbers.
-const editableRow=r=>r.sets?{sets:r.sets,reps:r.reps??0,weight:r.weight??0}:{sets:null,reps:null,weight:null};
+const editableRow=r=>r.sets?{sets:r.sets,reps:r.reps??0,weight:r.weight??0,...(r.repsPerSide?{repsPerSide:r.repsPerSide}:{})}:{sets:null,reps:null,weight:null};
 function openSession({id=null,together=true,soloOnly=false,repeat=false}={}) {
   const account=api.getAccount();
   quickSolo=!!(soloOnly&&id&&account.diary&&!account.readOnly);
@@ -583,7 +615,8 @@ function addGroup(name) {
   const key=normalizeName(name);
   if(draft.groups.some(g=>normalizeName(g.name)===key)){api.notify(`${name} už v tréninku je.`);return;}
   const prev=previous.get(key);
-  draft.groups.push({name:prev?.name||name,pattern:patternFor(name,api.getState().entries),rows:prev?prev.last.rows.map(editableRow):[{sets:3,reps:10,weight:0}]});
+  const known=lookupExercise(name),state=api.getState();
+  draft.groups.push({name:known?.name||prev?.name||name,pattern:patternFor(name,state.entries,state.settings),rows:prev?prev.last.rows.map(editableRow):[{sets:3,reps:10,weight:0}]});
   dirty=true;renderComposer();
   dialog.querySelector(`.olda-ex[data-g="${draft.groups.length-1}"]`)?.scrollIntoView({block:'nearest'});
 }
@@ -629,26 +662,35 @@ dialog.addEventListener('click',event=>{
   if(kind==='together'){draft.together=el.dataset.value==='1';dirty=true;refreshPrevious();renderComposer();return;}
   if(kind==='energy'){const n=Number(el.dataset.value);draft.energy=draft.energy===n?null:n;dirty=true;dialog.querySelectorAll('[data-olda="energy"]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.value)===draft.energy)));return;}
   if(kind==='template'){const t=lastTemplate(api.getState().entries,{together:draft.together,before:draft.date,excludeId:draft.id});if(t){draft.groups=t.groups.map(group=>({name:group.name,pattern:group.pattern,rows:quickSolo&&t.together?[editableRow({})]:group.rows.map(editableRow)}));dirty=true;renderComposer();}return;}
-  if(kind==='add'){const input=dialog.querySelector('[data-olda-new]');addGroup(input.value);return;}
+  if(kind==='sides'){
+    const row=draft.groups[g].rows[r];
+    if(row.repsPerSide)delete row.repsPerSide;
+    else if(row.reps>0&&Number.isInteger(row.reps/2))row.repsPerSide=row.reps/2;
+    dirty=true;updateSplit(g,r);
+    dialog.querySelector(`[data-side-row="${g}-${r}"] button`)?.focus({preventScroll:true});
+    return;
+  }
   if(kind==='add-name')return addGroup(el.dataset.name);
   if(kind==='remove'){draft.groups.splice(g,1);dirty=true;renderComposer();return;}
   if(kind==='add-row'){const last=draft.groups[g].rows.at(-1);draft.groups[g].rows.push({...last,sets:1});dirty=true;renderComposer();return;}
   if(kind==='remove-row'){draft.groups[g].rows.splice(r,1);dirty=true;renderComposer();return;}
   if(kind==='step'){
     const row=draft.groups[g].rows[r],key=el.dataset.k,d=Number(el.dataset.d),value=Number(row[key])||0;
-    const step=key==='weight'?(value+(d>0?0:-0.01)<20?1:2.5):1,min=key==='sets'?1:0;
+    const step=key==='weight'?(value+(d>0?0:-0.01)<20?1:2.5):key==='reps'&&row.repsPerSide?2:1,min=key==='sets'?1:0;
     row[key]=Math.max(min,Math.round((value+d*step)*100)/100);dirty=true;
     const input=dialog.querySelector(`[data-olda-num][data-g="${g}"][data-r="${r}"][data-k="${key}"]`);if(input)input.value=num(row[key]);
+    if(key==='reps')updateSplit(g,r);
     updateLive(g);
   }
 });
 dialog.addEventListener('input',event=>{
   const el=event.target;
-  if(el.matches('[data-olda-num]')){const value=Number(el.value.replace(',','.'));if(Number.isFinite(value)){draft.groups[el.dataset.g].rows[el.dataset.r][el.dataset.k]=value;dirty=true;updateLive(Number(el.dataset.g));}return;}
+  if(el.matches('[data-olda-num]')){const value=Number(el.value.replace(',','.'));if(Number.isFinite(value)){draft.groups[el.dataset.g].rows[el.dataset.r][el.dataset.k]=value;dirty=true;if(el.dataset.k==='reps')updateSplit(Number(el.dataset.g),Number(el.dataset.r),el);updateLive(Number(el.dataset.g));}return;}
   if(el.matches('[data-olda-field="note"]')){draft.note=el.value;dirty=true;}
 });
 dialog.addEventListener('change',event=>{
   const el=event.target;
+  if(el.matches('[data-olda-num]')){delete el.dataset.split;return;}
   if(el.matches('[data-session-check]')){draft[el.dataset.sessionCheck]=el.checked;dirty=true;return;}
   if(el.matches('[data-session-photo]')){
     photoFile=el.files[0]||null;dirty=true;
@@ -658,10 +700,7 @@ dialog.addEventListener('change',event=>{
     return;
   }
   if(el.matches('[data-olda-field="date"]')&&el.value){draft.date=el.value;dirty=true;refreshPrevious();renderComposer();return;}
-  if(el.matches('[data-olda-name]')){const group=draft.groups[Number(el.dataset.oldaName)];group.name=el.value.trim();group.pattern=patternFor(group.name,api.getState().entries);dirty=true;renderComposer();return;}
-  if(el.matches('[data-olda-new]')&&el.value.trim()){addGroup(el.value);}
 });
-dialog.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('[data-olda-new]')){event.preventDefault();addGroup(event.target.value);}});
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeComposer();});
 dialog.addEventListener('submit',event=>event.preventDefault());
 document.addEventListener('submit',event=>{
@@ -840,6 +879,8 @@ const actions={
 window.ITFIT_ORIGINAL={
   routes,
   photoChronicle,
+  catalog:settings=>exerciseOptions(settings),
+  searchExercises,
   views:{lifts:'Cviky',together:'Spolu'},
   moreViews:['plan','modules','settings','diary','chronicle'],
   nav:{overview:'flame',stats:'calendar',lifts:'dumbbell',together:'sparkles',more:'layers'},

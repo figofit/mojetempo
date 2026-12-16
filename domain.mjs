@@ -46,8 +46,78 @@ export const MOVEMENT_PATTERNS = Object.freeze([
   {id:'other',label:'Jiný / izolovaný cvik',short:'Ostatní',group:'other'},
 ]);
 
-/** Each exercise has one primary pattern, so adding it never doubles its volume.
-    Entries marked extended (ITFIT atlas and machines) are offered in Moje ITfit, not in Olda's diary. */
+// Additional equipment and grip variants from the ITFIT Síla catalogue (December 2026).
+// Keep the public IDs. Map finer-grained patterns to the groups supported by this diary.
+const strengthVariants=[
+  ['wall-sit','Wall sit · výdrž u zdi','squat','bw','Nohy'],
+  ['horizontal-leg-press','Leg press vodorovný','squat','machine','Nohy'],
+  ['single-leg-press','Leg press jednou nohou','squat','machine','Nohy'],
+  ['pendulum-squat','Kyvadlový dřep','squat','machine','Nohy'],
+  ['belt-squat','Belt squat','squat','machine','Nohy'],
+  ['v-squat','V-squat','squat','machine','Nohy'],
+  ['smith-squat','Dřep na multipressu','squat','machine','Nohy'],
+  ['sissy-machine','Sissy dřep s oporou','squat','machine','Nohy'],
+  ['hip-thrust-machine','Hip thrust na stroji','hinge','machine','Hýždě'],
+  ['reverse-hyperextension','Obrácená hyperextenze (Reverse hypers)','hinge','machine','Hýždě'],
+  ['cable-pull-through','Pull-through na spodní kladce','hinge','machine','Hýždě'],
+  ['smith-rdl','Rumunský mrtvý tah na multipressu','hinge','machine','Hýždě'],
+  ['lying-leg-curl','Zakopávání vleže','other','machine','Nohy'],
+  ['seated-leg-curl','Zakopávání vsedě','other','machine','Nohy'],
+  ['standing-leg-curl','Zakopávání ve stoje jednonož','other','machine','Nohy'],
+  ['single-leg-extension','Předkopávání jednonož','other','machine','Nohy'],
+  ['standing-calf','Výpony ve stoje na stroji','other','machine','Nohy'],
+  ['seated-calf','Výpony vsedě na stroji','other','machine','Nohy'],
+  ['calf-press','Výpony na leg pressu','other','machine','Nohy'],
+  ['adduction','Addukce kyčlí na stroji','other','machine','Nohy'],
+  ['glute-kickback','Zanožování na stroji','other','machine','Hýždě'],
+  ['cable-kickback','Zanožování na spodní kladce','other','machine','Hýždě'],
+  ['incline-machine','Tlaky na prsa šikmo na stroji','horizontal_push','machine','Hrudník'],
+  ['decline-machine','Tlaky na prsa šikmo dolů na stroji','horizontal_push','machine','Hrudník'],
+  ['iso-chest-press','Jednoruční tlak na pákovém stroji','horizontal_push','machine','Hrudník'],
+  ['smith-bench','Bench press na multipressu','horizontal_push','machine','Hrudník'],
+  ['incline-smith','Šikmý bench na multipressu','horizontal_push','machine','Hrudník'],
+  ['pec-deck','Peck deck','other','machine','Hrudník'],
+  ['low-cable-fly','Rozpažky na spodních kladkách','other','machine','Hrudník'],
+  ['machine-dip','Tlaky dolů na stroji','horizontal_push','machine','Paže'],
+  ['assisted-dip','Dipy s dopomocí na stroji','horizontal_push','machine','Hrudník'],
+  ['t-bar-supported','T-bar přítahy s oporou','horizontal_pull','machine','Záda'],
+  ['high-row-machine','Vysoké přítahy na pákovém stroji','horizontal_pull','machine','Záda'],
+  ['low-row-machine','Spodní přítahy na pákovém stroji','horizontal_pull','machine','Záda'],
+  ['one-cable-row','Přítah spodní kladky jednoruč','horizontal_pull','machine','Záda'],
+  ['neutral-pulldown','Stahování horní kladky neutrálně','vertical_pull','machine','Záda'],
+  ['one-pulldown','Stahování horní kladky jednoruč','vertical_pull','machine','Záda'],
+  ['straight-pulldown','Stahování kladky nataženými pažemi','vertical_pull','machine','Záda'],
+  ['pullover-machine','Pullover na stroji','vertical_pull','machine','Záda'],
+  ['reverse-pec-deck','Obrácený peck deck','horizontal_pull','machine','Ramena'],
+  ['lateral-machine','Upažování na stroji','other','machine','Ramena'],
+  ['lateral-cable','Upažování na kladce','other','machine','Ramena'],
+  ['smith-shoulder','Tlak nad hlavu na multipressu','vertical_push','machine','Ramena'],
+  ['preacher-machine','Bicepsový zdvih na Scottově stroji','other','machine','Paže'],
+  ['cable-curl','Bicepsový zdvih na spodní kladce','other','machine','Paže'],
+  ['rope-hammer','Kladivový zdvih s lanem na kladce','other','machine','Paže'],
+  ['overhead-cable-triceps','Tricepsová extenze nad hlavou na kladce','other','machine','Paže'],
+  ['machine-crunch','Zkracovačky na stroji','core','machine','Střed těla'],
+  ['rotary-torso','Rotace trupu na stroji','core','machine','Střed těla'],
+  ['cable-woodchop','Diagonální tah na kladce','core','machine','Střed těla'],
+  ['incline-db','Tlaky s jednoručkami na šikmé lavici','horizontal_push','free','Hrudník'],
+  ['chin-up','Shyb podhmatem','vertical_pull','bw','Záda'],
+  ['neutral-pull-up','Shyb neutrálním úchopem','vertical_pull','bw','Záda'],
+  ['incline-bench','Bench press na šikmé lavici','horizontal_push','barbell','Hrudník'],
+  ['trap-bar','Mrtvý tah s trap barem','hinge','barbell','Nohy'],
+  ['db-lateral','Upažování s jednoručkami','other','free','Ramena'],
+  ['hammer-curl','Kladivový zdvih s jednoručkami','other','free','Paže'],
+  ['db-snatch','Trh s jednoručkou','hinge','free','Celé tělo'],
+  ['landmine-row','Přítahy osy v rohu','horizontal_pull','barbell','Záda'],
+  ['landmine-rdl','Rumunský tah s osou v rohu','hinge','barbell','Hýždě'],
+  ['single-leg-rdl','Rumunský tah jednonož','hinge','free','Hýždě'],
+  ['sled-push','Tlačení saní','other','sled','Celé tělo'],
+  ['sled-pull','Tažení saní','other','sled','Celé tělo'],
+  ['kb-around-body','Kettlebell kolem těla','core','free','Střed těla'],
+  ['side-bend','Úklon se zátěží','core','free','Střed těla'],
+  ['kb-halo','Kettlebell halo · kolem hlavy','core','free','Ramena'],
+].map(([id,name,pattern,equipment,part])=>({id,name,pattern,equipment:[equipment],part,extended:true,strengthVariant:true}));
+
+/** Each exercise has one primary pattern, so adding it never doubles its volume. */
 export const EXERCISE_CATALOG = Object.freeze([
   {id:'goblet-squat',name:'Goblet dřep',pattern:'squat',equipment:['free']},
   {id:'back-squat',name:'Dřep s osou',pattern:'squat',equipment:['barbell']},
@@ -120,6 +190,7 @@ export const EXERCISE_CATALOG = Object.freeze([
   {id:'leg-curl',name:'Zakopávání',pattern:'other',equipment:['machine'],extended:true},
   {id:'hip-abduction',name:'Abdukce (stroj)',pattern:'other',equipment:['machine'],extended:true},
   {id:'triceps-pushdown',name:'Stahování kladky na triceps',pattern:'other',equipment:['machine'],extended:true},
+  ...strengthVariants,
 ].map(Object.freeze));
 
 /** Strict shared validation for local backups and remote snapshots; old diaries default empty. */
@@ -278,6 +349,16 @@ export function validateEntry(input, today = localDate()) {
         const detail={pattern:exercise.pattern,sets:exercise.sets,name:(exercise.name||'').trim()};
         if(exercise.setsUnknown===true)detail.setsUnknown=true;
         for(const [key,max] of [['reps',10000],['weight',1500]])if(exercise[key]!==undefined&&exercise[key]!==null){const n=Number(exercise[key]);if(!Number.isFinite(n)||n<0||n>max||key==='reps'&&!Number.isInteger(n))errors.push('Neplatné opakování nebo zátěž.');else detail[key]=n;}
+        if(exercise.exerciseId!==undefined){
+          if(typeof exercise.exerciseId!=='string'||!EXERCISE_CATALOG.some(x=>x.id===exercise.exerciseId)&&!/^custom-[A-Za-z0-9-]{1,80}$/.test(exercise.exerciseId))errors.push('Neplatný cvik z knihovny.');
+          else detail.exerciseId=exercise.exerciseId;
+        }
+        // Reps are always the total. The optional split is for display, never another set.
+        if(exercise.repsPerSide!==undefined){
+          const n=exercise.repsPerSide;
+          if(!Number.isInteger(n)||n<1||2*n!==detail.reps)errors.push('Opakování levou a pravou musí dát dohromady zapsaný počet.');
+          else detail.repsPerSide=n;
+        }
         exercises.push(detail);
       }
       workout={focus:w.focus,splitName:w.focus==='custom'?splitName:'',exercises};

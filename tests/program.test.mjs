@@ -32,7 +32,8 @@ test('invalid programs are rejected and a vanished choice falls back to the defa
   assert.equal(view.days[0].slots[2].exercise.id,'band-row');
 });
 
-test('Olda keeps the original catalog; atlas and machine exercises are marked extended',()=>{
+test('The catalogue retains the original movements and marks strength variants separately',()=>{
+  assert.equal(EXERCISE_CATALOG.filter(exercise=>exercise.strengthVariant).length,66);
   assert.equal(EXERCISE_CATALOG.filter(exercise=>!exercise.extended).length,24);
   assert.ok(EXERCISE_CATALOG.some(exercise=>exercise.extended&&exercise.equipment.includes('machine')));
 });

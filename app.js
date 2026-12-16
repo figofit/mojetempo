@@ -172,8 +172,8 @@ function renderToday() {
   return `<section class="panel today-panel"><div class="panel-header"><div><span class="eyebrow">MALÝ ZÁPIS, VELKÝ ROZDÍL</span><h2 class="panel-title">Dnes</h2><p class="panel-subtitle">${daily.length?`${daily.length} zápisů${moduleOn('movement')?` · ${minutes} minut pohybu`:''}`:'Jaký bude tvůj dnešní malý krok?'}</p></div><span class="tag">${dateText(today,{month:'short'})}</span></div><div class="today-actions">${quick.map(([type,label,symbol])=>`<button class="button secondary small" data-action="quick-entry" data-type="${type}" ${label==='Mobilita / protažení'?'data-title="Mobilita / protažení"':label==='Bazén / kardio'?'data-title="Bazén / kardio"':''}>${icon(symbol)}${label}</button>`).join('')}${moduleOn('steps')?`<button class="button ghost small" data-action="yesterday-steps">${icon('footprints')}Doplnit včerejší kroky</button>`:''}</div>${daily.length?`<div class="today-records">${daily.slice(0,4).map(entry=>`<button class="today-record" data-action="${demo?'quick-entry':'edit'}" data-type="${entry.type}" data-id="${esc(entry.id)}">${icon('check')}<span>${esc(entry.title||typeById(entry.type).label)}</span><small>${entry.type==='steps'?`${number(entry.steps)} kroků`:entry.duration?`${entry.duration} min`:entry.durationUnknown&&!['moment','day'].includes(entry.type)?'bez měření času':entry.type==='day'?'denní zápis':'moment'}</small></button>`).join('')}</div>`:''}${renderTodayHabits(state.settings,localDate(),habitsOpen)}</section>${renderTodayPlan(state.settings)}`;
 }
 
-// Moje ITfit only: the training library offered here includes the ITFIT atlas and machines.
-const trainingLibrary=()=>exerciseLibrary(state.settings).filter(exercise=>!originalOlda||!exercise.extended);
+// The coached diary also includes the strength journal's equipment and grip variants.
+const trainingLibrary=()=>originalOlda?.catalog?.(state.settings)??exerciseLibrary(state.settings).filter(exercise=>!exercise.strengthVariant);
 const patternLabel=id=>MOVEMENT_PATTERNS.find(pattern=>pattern.id===id)?.short||id;
 function renderProgramSection() {
   if(originalOlda)return '';
@@ -547,6 +547,9 @@ function addExercise(exercise={pattern:'squat',name:'',sets:originalOlda?0:3}) {
   row.innerHTML=`<label class="form-field">Pohybový vzor<select class="exercise-pattern" required>${MOVEMENT_PATTERNS.map(pattern=>`<option value="${pattern.id}">${esc(pattern.label)}</option>`).join('')}</select></label><label class="form-field">Cvik <span class="form-hint">nepovinné</span><input class="exercise-name" maxlength="100" placeholder="Např. dřep s činkou" /></label><div class="exercise-sets-row"><label class="form-field">Pracovní série<input class="exercise-sets" type="number" min="1" max="50" step="1" required /></label><button class="icon-button" type="button" data-action="remove-exercise" aria-label="Odebrat cvik">${icon('trash')}</button></div>`;
   row.querySelector('.exercise-pattern').value=exercise.pattern;row.querySelector('.exercise-name').value=exercise.name||'';row.querySelector('.exercise-sets').value=exercise.sets;
   row.querySelector('.exercise-name').maxLength=120;
+  row.dataset.originalName=exercise.name||'';
+  if(exercise.exerciseId||originalOlda&&exercise.id)row.dataset.exerciseId=exercise.exerciseId||exercise.id;
+  if(exercise.repsPerSide)row.dataset.repsPerSide=String(exercise.repsPerSide);
   row.querySelector('.exercise-sets').max='100';
   row.querySelector('.exercise-sets').min='0';row.querySelector('.exercise-sets').required=false;
   row.insertAdjacentHTML('beforeend',`<label class="form-field">Opakování<input class="exercise-reps" type="number" min="0" max="10000" step="1" value="${exercise.reps??''}"></label><label class="form-field">Zátěž (kg)<input class="exercise-weight" type="number" min="0" max="1500" step="0.25" value="${exercise.weight??''}"></label>`);
@@ -559,7 +562,8 @@ function renderExerciseLibrary() {
   const favorites=state.settings.favoriteExercises||[];
   const normalize=value=>value.toLocaleLowerCase('cs-CZ').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   if(!originalOlda)$('#exercise-filters').insertAdjacentHTML('beforeend',`<span class="filter-break" aria-hidden="true"></span>${[['all','Jakékoli vybavení'],...EQUIPMENT.map(item=>[item.id,item.label])].map(([id,label])=>`<button class="filter-chip ${exerciseEquipment===id?'active':''}" type="button" data-exercise-equipment="${id}">${esc(label)}</button>`).join('')}`);
-  const exercises=filterExercises(trainingLibrary(),exerciseFilter,favorites).filter(exercise=>exerciseEquipment==='all'||!exercise.equipment||exercise.equipment.includes(exerciseEquipment)).filter(exercise=>normalize(exercise.name).includes(normalize(exerciseQuery)));
+  const pool=filterExercises(trainingLibrary(),exerciseFilter,favorites).filter(exercise=>exerciseEquipment==='all'||!exercise.equipment||exercise.equipment.includes(exerciseEquipment));
+  const exercises=originalOlda?.searchExercises?originalOlda.searchExercises(pool,exerciseQuery):pool.filter(exercise=>normalize(exercise.name).includes(normalize(exerciseQuery)));
   $('#exercise-library-list').innerHTML=exercises.length?exercises.map(exercise=>{
     const recent=lastExerciseUse(state.entries,exercise,{beforeDate:$('#entry-date').value,excludeEntryId:editingEntryId});
     const favorite=favorites.includes(exercise.id);
@@ -570,7 +574,7 @@ function renderExerciseLibrary() {
 async function changeLibrary(name,element) {
   const id=element.dataset.exerciseId;
   if(name==='select-exercise') {
-    const exercise=exerciseLibrary(state.settings).find(exercise=>exercise.id===id);
+    const exercise=trainingLibrary().find(exercise=>exercise.id===id);
     if(!exercise)throw new Error('Cvik už není v knihovně.');
     const duplicate=[...document.querySelectorAll('.exercise-row')].find(row=>row.querySelector('.exercise-pattern').value===exercise.pattern&&row.querySelector('.exercise-name').value.trim().toLocaleLowerCase('cs-CZ')===exercise.name.toLocaleLowerCase('cs-CZ'));
     if(duplicate){duplicate.querySelector('.exercise-name').focus();notify(originalOlda?'Cvik už je v tréninku přidaný.':'Cvik už je přidaný. Uprav u něj počet sérií.');return;}
@@ -645,7 +649,17 @@ async function submitEntry(event) {
     values.values[definition.id]=definition.type==='number'?Number(field.value):definition.type==='boolean'?field.value==='true':field.value;
   }
   if(['strength','home'].includes(values.type)) {
-    const exercises=[...document.querySelectorAll('.exercise-row')].map(row=>({pattern:row.querySelector('.exercise-pattern').value,name:row.querySelector('.exercise-name').value,sets:Number(row.querySelector('.exercise-sets').value),...(Number(row.querySelector('.exercise-sets').value)===0?{setsUnknown:true}:{}),...(row.querySelector('.exercise-reps').value!==''?{reps:Number(row.querySelector('.exercise-reps').value)}:{}),...(row.querySelector('.exercise-weight').value!==''?{weight:Number(row.querySelector('.exercise-weight').value)}:{})}));
+    const exercises=[...document.querySelectorAll('.exercise-row')].map(row=>{
+      const name=row.querySelector('.exercise-name').value,pattern=row.querySelector('.exercise-pattern').value;
+      const sets=Number(row.querySelector('.exercise-sets').value),reps=row.querySelector('.exercise-reps').value;
+      const weight=row.querySelector('.exercise-weight').value;
+      const result={pattern,name,sets,...(sets===0?{setsUnknown:true}:{}),...(reps!==''?{reps:Number(reps)}:{}),...(weight!==''?{weight:Number(weight)}:{})};
+      if(name===row.dataset.originalName){
+        if(row.dataset.exerciseId)result.exerciseId=row.dataset.exerciseId;
+        if(row.dataset.repsPerSide&&2*Number(row.dataset.repsPerSide)===result.reps)result.repsPerSide=Number(row.dataset.repsPerSide);
+      }
+      return result;
+    });
     const focus=$('#workout-focus').value;
     if(focus!=='unspecified'||exercises.length)values.workout={focus,splitName:$('#workout-split').value,exercises};
   }

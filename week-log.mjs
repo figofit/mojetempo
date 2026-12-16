@@ -1,11 +1,12 @@
 /** Olda's week log. Wednesday (the joint session) is recorded exactly; the rest of the week is
     what Olda tells Michal. Reported counts are kept as words, never turned into dated records. */
-import {isTraining,isCardio,isJointTraining,localDate,validateEntry,jointTrainingHistory,EXERCISE_CATALOG,MOVEMENT_PATTERNS} from './domain.mjs';
+import {isTraining,isCardio,isJointTraining,localDate,validateEntry,jointTrainingHistory,MOVEMENT_PATTERNS} from './domain.mjs';
+import {exerciseKey,lookupExercise} from './exercise-index.mjs';
 
 const day=key=>new Date(key+'T12:00:00');
 export const addDays=(key,n)=>{const d=day(key);d.setDate(d.getDate()+n);return localDate(d);};
 export const mondayOf=key=>addDays(key,-((day(key).getDay()+6)%7));
-export const normalizeName=name=>String(name||'').trim().toLocaleLowerCase('cs-CZ').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');
+export const normalizeName=exerciseKey;
 const validKey=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&localDate(day(value))===value;
 const byDate=(a,b)=>a.date.localeCompare(b.date)||String(a.createdAt||'').localeCompare(String(b.createdAt||''))||String(a.id).localeCompare(String(b.id));
 
@@ -116,10 +117,9 @@ export function meetingCalendar({weekday=2,time='08:00',minutes=60,title='Tréni
 
 // --- Exercises and weights -------------------------------------------------------------
 
-const catalog=EXERCISE_CATALOG.filter(exercise=>!exercise.extended);
-export function patternFor(name,entries=[]) {
+export function patternFor(name,entries=[],settings={}) {
   const key=normalizeName(name);
-  const known=catalog.find(exercise=>normalizeName(exercise.name)===key);
+  const known=lookupExercise(name)||settings.customExercises?.find(x=>normalizeName(x.name)===key);
   if(known)return known.pattern;
   for(const entry of [...entries].sort(byDate).reverse())for(const row of entry.workout?.exercises||[])if(normalizeName(row.name)===key)return row.pattern;
   return 'other';
@@ -129,22 +129,36 @@ export function patternFor(name,entries=[]) {
 export function sessionGroups(entry) {
   const groups=[];
   for(const row of entry?.workout?.exercises||[]) {
-    const name=String(row.name||'').trim(),key=normalizeName(name)||`#${groups.length}`,last=groups.at(-1);
+    const name=String(row.name||'').trim(),known=lookupExercise(name,row.exerciseId);
+    const key=known?.key||normalizeName(name)||`#${groups.length}`,last=groups.at(-1);
     const item={sets:row.sets,reps:row.reps??null,weight:row.weight??null};
-    if(last&&last.key===key)last.rows.push(item);else groups.push({key,name,pattern:row.pattern,rows:[item]});
+    if(row.repsPerSide)item.repsPerSide=row.repsPerSide;
+    if(last&&last.key===key)last.rows.push(item);else groups.push({key,name,pattern:known?.pattern||row.pattern,rows:[item]});
   }
   return groups;
 }
 
+// A superset can return to the same exercise later in the workout. Keep its
+// display order in sessionGroups, but count a single visit in the statistics.
+function performanceGroups(entry){
+  const found=new Map();
+  for(const group of sessionGroups(entry)){
+    const prior=found.get(group.key);
+    if(prior)prior.rows.push(...group.rows);
+    else found.set(group.key,group);
+  }
+  return [...found.values()];
+}
+
 // Old imports sometimes have just the name. Never treat missing values as a performance.
-const top=rows=>rows.filter(r=>Number(r.sets)>0&&(Number(r.reps)>0||Number(r.weight)>0)).reduce((best,row)=>{const weight=row.weight??0,reps=row.reps??0;return !best||weight>best.weight||weight===best.weight&&reps>best.reps?{weight,reps,sets:row.sets}:best;},null);
+const top=rows=>rows.filter(r=>Number(r.sets)>0&&(Number(r.reps)>0||Number(r.weight)>0)).reduce((best,row)=>{const weight=row.weight??0,reps=row.reps??0;return !best||weight>best.weight||weight===best.weight&&reps>best.reps?{weight,reps,sets:row.sets,...(row.repsPerSide?{repsPerSide:row.repsPerSide}:{})}:best;},null);
 const better=(a,b)=>!b||a.weight>b.weight||a.weight===b.weight&&a.reps>b.reps;
 
 /** Every named exercise over time with its heaviest set per session and honest records. */
 export function exerciseTimeline(entries=[],{today=localDate(),excludeId=null,before=null}={}) {
   const map=new Map();
   const sessions=entries.filter(entry=>isTraining(entry)&&entry.date<=today&&entry.id!==excludeId&&(!before||entry.date<before)&&entry.workout?.exercises?.length).sort(byDate);
-  for(const entry of sessions)for(const group of sessionGroups(entry)) {
+  for(const entry of sessions)for(const group of performanceGroups(entry)) {
     if(!group.name)continue;
     const item=map.get(group.key)||{key:group.key,name:group.name,pattern:group.pattern,sessions:[],best:null};
     const best=top(group.rows),record=!best?'':!item.best?'first':best.weight>item.best.weight?'weight':best.weight===item.best.weight&&best.reps>item.best.reps?'reps':'';
@@ -179,20 +193,28 @@ export function saveSession(state,draft,today=localDate()) {
   for(const group of draft.groups||[]) {
     const name=String(group.name||'').trim();
     if(!name)continue;
-    const pattern=MOVEMENT_PATTERNS.some(item=>item.id===group.pattern)?group.pattern:patternFor(name,state.entries);
+    const known=lookupExercise(name)||state.settings.customExercises?.find(x=>normalizeName(x.name)===normalizeName(name));
+    const pattern=known?.pattern||(MOVEMENT_PATTERNS.some(item=>item.id===group.pattern)?group.pattern:patternFor(name,state.entries));
+    const exercise=known?{pattern,name,exerciseId:known.id}:{pattern,name};
     for(const row of group.rows||[]) {
       const sets=Number(row.sets),reps=Number(row.reps),weight=Number(row.weight);
       if(sets===0&&reps===0&&weight===0){
-        rows.push({pattern,name,sets:0,setsUnknown:true});
+        rows.push({...exercise,sets:0,setsUnknown:true});
         continue;
       }
       if(!Number.isInteger(sets)||sets<1||sets>100||!Number.isInteger(reps)||reps<0||reps>10000||!Number.isFinite(weight)||weight<0||weight>1500)throw new Error(`U cviku ${name} zadej série 1–100, opakování a kila.`);
-      rows.push({pattern,name,sets,reps,weight:Math.round(weight*100)/100});
+      rows.push({...exercise,sets,reps,weight:Math.round(weight*100)/100,...(row.repsPerSide!=null?{repsPerSide:row.repsPerSide}:{})});
     }
   }
   let base=draft.id?state.entries.find(entry=>entry.id===draft.id):null;
   if(draft.id&&!base)throw new Error('Trénink se mezitím změnil na jiném zařízení. Otevři ho znovu.');
   if(!base)base=state.entries.find(entry=>isTraining(entry)&&entry.date===draft.date&&(entry.together===true)===together&&!entry.workout?.exercises?.length)||null;
+  // Updating one exercise must leave unrelated legacy rows untouched, even
+  // if the new catalogue now recognizes their names.
+  for(const [index,row] of rows.entries()){
+    const original=base?.workout?.exercises?.[index];
+    if(original&&['name','sets','reps','weight','repsPerSide'].every(key=>original[key]===row[key]))rows[index]=original;
+  }
   const anchor=state.settings.jointTrainingAnchor;
   if(base&&anchor?.entryId===base.id&&(base.date!==draft.date||(base.together===true)!==together))throw new Error('Tento trénink určuje společné pořadí. Datum ani „spolu“ u něj neměň.');
   const energy=draft.energy==null||draft.energy===''?null:Number(draft.energy);
@@ -254,13 +276,6 @@ export function recordsBy(state,by,{since='',today=localDate()}={}) {
   return (state.entries||[]).filter(entry=>entry.by===by&&entry.date<=today&&(!since||entry.date>=since))
     .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))||b.date.localeCompare(a.date));
 }
-export function exerciseNames(entries=[]) {
-  const seen=new Map();
-  for(const item of exerciseTimeline(entries))seen.set(item.key,item.name);
-  for(const exercise of catalog)if(!seen.has(normalizeName(exercise.name)))seen.set(normalizeName(exercise.name),exercise.name);
-  return [...seen.values()];
-}
-
 // Keep the entire group, including warm-up sets, when the list is rearranged.
 export function moveExercise(groups,from,to) {
   if(![from,to].every(n=>Number.isInteger(n)&&n>=0&&n<groups.length)||from===to)return groups;
@@ -291,7 +306,7 @@ export function sessionProgress(entries,today=localDate()) {
   const items=exerciseTimeline(entries,{today});
   const latest=entries.filter(e=>isTraining(e)&&e.date<=today&&e.workout?.exercises?.length).sort(byDate).at(-1);
   if(!latest)return null;
-  const rows=sessionGroups(latest).map(group=>{
+  const rows=performanceGroups(latest).map(group=>{
     const item=items.find(i=>i.key===group.key);
     if(!item)return null;
     const before=item.sessions.slice(0,-1).reverse().find(s=>s.top);

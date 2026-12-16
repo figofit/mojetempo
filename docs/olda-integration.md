@@ -10,6 +10,14 @@ Osobní prezentace se dodává z konfigurace nasazení `OLDA_PRESENTATION` přes
 
 `scripts/build_olda.mjs` sestaví další klientské rozhraní a přibalí společný Worker. `scripts/cloudflare_build.mjs` aktualizuje existující projekty; před změnou bindingu ověřuje existenci cílového projektu a připravené databázové vazby. DNS a nameservery nemění. Běžný zápis aktualizuje D1 bez nového nasazení.
 
+## Knihovna cviků
+
+Oldův zápis používá místní kopii 137 aktivních cviků ze Síly (prosinec 2026). Základní katalog doplňují varianty strojů a úchopů. Při aktualizaci zachovej veřejné identifikátory a zkontroluj české názvy a synonyma v `exercise-index.mjs`. Vyhledávání funguje i offline. Záložka „Moje“ přidává oblíbené a dříve zapsané cviky včetně vlastních názvů.
+
+Síla má vlastní úložiště `/api/strength`. Přihlášení ITFIT a shodné identifikátory cviků samy o sobě nepřenášejí tréninky mezi Sílou a deníkem `/api/diary`. Výběr cviku žádné údaje do Síly neposílá.
+
+Pro porovnání výkonů se používá `exerciseId` nebo přesná shoda názvu či známého synonyma. Částečné shody slouží jen k hledání. Pole `reps` vždy udává celkový počet opakování v sérii. Volitelné `repsPerSide` označuje stejný počet opakování na každou stranu a jeho dvojnásobek se musí rovnat `reps`. Do objemu se započítá jen celkový počet.
+
 ## Model a převod
 
 Volitelná pole zahrnují série, opakování, zátěž, společný trénink, příznak neznámého času, energii, vlastní definice návyků, vlastní údaje a osobní plán. Sdílejí se také fotografie, místa, pohybové vzory, split, týdenní plán, cíle, moduly a období klidu. Validace i JSON zálohy zachovávají tato pole.

@@ -155,3 +155,46 @@ a.photo-reminder:hover,.photo-reminder.photo-soon,.session-photo{border-color:va
   .olda-session-body .olda-add-ex {grid-template-columns:minmax(0,1fr) auto}
   .olda-ex-row .olda-x::after{content:' Odebrat řádek'}
 }
+
+/* Search works inside the workout dialog, with a scrollable touch-friendly list. */
+.exercise-finder{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;scroll-margin-top:10px}
+.exercise-finder:has(.finder-panel:not([hidden]))+.olda-quick{display:none}
+.finder-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.finder-bar label{display:flex;align-items:center;gap:7px;min-width:0;padding:0 10px;color:var(--lime);background:var(--deep);border:1px solid var(--line-strong);border-radius:14px}
+.finder-bar label svg{flex:none}
+.finder-bar input[type=search]{font:inherit;font-size:16px;min-height:47px;width:100%;min-width:0;padding:0;color:var(--ink);border:0;outline:0;background:transparent;box-shadow:none}
+.finder-bar label:focus-within,.exercise-finder button:focus-visible,.side-split:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.exercise-finder button,.side-split{border:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer;background:var(--deep);border-radius:13px;font-size:14px;font-weight:650;line-height:1.35;min-height:42px}
+.exercise-finder .finder-browse{color:var(--lime);padding:0 12px}
+.finder-browse span{font-size:12px;opacity:.85}
+.finder-panel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px;background:var(--deep);border:1px solid var(--line-strong);border-radius:18px}
+.finder-tabs{display:flex;flex-wrap:wrap;gap:5px}
+.finder-tabs button{font-size:13px;min-height:34px;padding:6px 11px;border-radius:20px}
+.finder-tabs button[aria-pressed=true],.side-split[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--deep)}
+.finder-count{font-size:13px;color:var(--muted);padding:3px}
+.finder-list{display:grid;grid-template-columns:minmax(0,1fr);max-height:min(38vh,330px);overflow-y:auto;overscroll-behavior:contain}
+.finder-list .finder-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border-radius:0;border:0;border-top:1px solid var(--line);padding:11px 6px;min-height:62px;background:transparent}
+.finder-choice span,.finder-own button,.olda-ex-name span{min-width:0;overflow-wrap:anywhere}
+.finder-choice b,.finder-choice small{display:block;line-height:1.35}
+.finder-choice b{font-size:15px}
+.finder-choice small{font-size:13px;color:var(--muted);font-weight:450;margin-top:3px}
+.finder-choice i,.olda-ex-name i{flex:none;font-style:normal;color:var(--lime);font-size:18px}
+.finder-choice:focus-visible{outline-offset:-2px!important}
+.finder-list .finder-choice:hover{background:#e2af4116}
+.finder-own button{color:var(--lime);text-align:left;padding:9px 11px;width:100%}
+.finder-own:empty,.finder-list:empty,.side-slot:empty{display:none}
+button.olda-ex-name{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:7px;cursor:pointer;min-width:0}
+.side-split{display:inline-flex;align-items:center;justify-content:center;min-height:38px;max-width:100%;padding:7px 12px;color:var(--lime)}
+.side-split:disabled{color:var(--muted);cursor:default}
+.olda-session-body:has(.finder-panel:not([hidden])){grid-auto-rows:max-content}
+@media(max-width:540px){
+  .exercise-finder .finder-browse{font-size:13px;padding:0 9px}
+  .finder-bar{gap:6px}
+  .finder-bar label{padding:0 8px;gap:4px}
+  .finder-bar label svg{width:17px}
+  .finder-tabs{gap:4px}
+  .finder-tabs button{font-size:12px;min-height:33px;padding:4px 9px}
+  .finder-panel:not([hidden]){padding:9px}
+  .finder-list{max-height:clamp(164px,34dvh,310px)}
+  .side-split{font-size:13px}
+}
