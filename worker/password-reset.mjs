@@ -2,7 +2,8 @@ import {accountRole} from './admin.mjs';
 import {mailReady} from './account-setup.mjs';
 
 export const invalidReset = 'Odkaz už neplatí nebo byl použit. Požádej správce ITFIT o nový.';
-const lifetime = 30 * 60_000;
+export const resetHours = 24;
+const lifetime = resetHours * 60 * 60_000;
 
 function resetOrigin(request) {
   // Never send a credential to an origin chosen by the caller or a preview.
@@ -21,7 +22,7 @@ async function sendMail(env, login, url, requestId, fail) {
       body:JSON.stringify({
         from:env.ITFIT_ACCOUNT_FROM.trim(), to:[login], subject:'Obnova hesla do deníků ITFIT',
         text:'Ahoj,\n\nsprávce ITFIT ti připravil odkaz na nastavení nového hesla do deníků ITFIT.\n\n' +
-          url + '\n\nOdkaz platí 30 minut a funguje jen jednou. Nové heslo bude platit i pro Sílu. ' +
+          url + '\n\nOdkaz platí ' + resetHours + ' hodin od vytvoření a funguje jen jednou. Nové heslo bude platit i pro Sílu. ' +
           'Heslo do WordPressu a Vaultu se nezmění.\n\nPokud jsi o obnovu nežádal/a, odkaz neotvírej a ozvi se správci. ' +
           'Heslo, odkaz ani obnovovací klíč nikomu neposílej.\n\nITFIT',
       }),

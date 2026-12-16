@@ -78,7 +78,8 @@ test('manual handoff across Olda and Síla preserves the diary, rotates the key 
   const token=fromUrl(issued.body.url);
   const row=sqlite.prepare('SELECT * FROM account_password_resets').get();
   assert.equal(row.token_hash,digest(token));assert.ok(!JSON.stringify(row).includes(token));
-  assert.equal(row.expires_at-row.created_at,1800000);assert.equal(row.account_id,member.id);
+  assert.equal(row.expires_at-row.created_at,86_400_000);assert.equal(row.account_id,member.id);
+  assert.equal(issued.body.expiresAt,row.expires_at);
   assert.deepEqual(sqlite.prepare('SELECT * FROM accounts WHERE id=?').get(member.id),old);
   assert.ok(await valid(member));assert.equal((await issue()).status,429);
   assert.equal((await complete(token,{password:'short'})).status,400);
@@ -116,11 +117,27 @@ test('server delivery never reveals the link to the admin, accepts only the reco
   const sent=await issue({delivery:'email',confirmed:false,to:'not-this@example.test'},mainHost);
   assert.equal(sent.status,201);assert.deepEqual(Object.keys(sent.body).sort(),['delivery','expiresAt','requestId']);
   const message=mail.at(-1);
+  assert.match(message.text,/24 hodin od vytvoření/);
   assert.deepEqual(message.to,[member.login]);
   const link=message.text.match(/https:\/\/\S+/)[0];
   assert.ok(link.startsWith(mainHost+'/ucet/obnova/#obnova='));
   assert.ok(!JSON.stringify(sent.body).includes(fromUrl(link)));
   assert.equal((await complete(fromUrl(link))).status,200);
+});
+test('a reset lasts exactly 24 hours and never extends an earlier stored deadline',async t=>{
+  const {issue,complete,sqlite}=await fixture(t);
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const legacy=await issue();
+  sqlite.prepare('UPDATE account_password_resets SET expires_at=?').run(now+30*60_000);
+  now+=30*60_000;
+  assert.equal((await complete(fromUrl(legacy.body.url))).status,400);
+  const expired=await issue();
+  now+=86_400_000;
+  assert.equal((await complete(fromUrl(expired.body.url))).status,400);
+  const active=await issue();
+  now+=86_399_999;
+  assert.equal((await complete(fromUrl(active.body.url))).status,200);
 });
 test('reissued, revoked, expired and obsolete links cannot change access or invalidate active sessions',async t=>{
   const {env,admin,member,sqlite,issue,complete,call,valid}=await fixture(t);
@@ -153,6 +170,11 @@ test('access documents are isolated and network-only, the gateway adds links onl
     assert.equal(response.status,200);assert.equal(response.headers.get('Referrer-Policy'),'no-referrer');
     assert.match(response.headers.get('Cache-Control'),/no-store/);
     const html=await response.text();
+    if(path==='/ucet/sprava/'){
+      assert.equal(html.match(/Odkaz platí 24 hodin od vytvoření/g)?.length,2);
+      assert.doesNotMatch(html,/30 minut/);
+      assert.match(html,/dateStyle:'medium',timeStyle:'short',timeZone:'Europe\/Prague'/);
+    }
     const [,nonce,script]=html.match(/<script nonce="([a-f0-9]{64})">([\s\S]*?)<\/script>/);
     assert.ok(response.headers.get('Content-Security-Policy').includes("script-src 'nonce-"+nonce+"'"));
     assert.doesNotThrow(()=>new Function(script));

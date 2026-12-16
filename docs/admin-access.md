@@ -47,7 +47,9 @@ WordPress a ITFIT Vault mají vlastní přihlášení a vlastní obnovu hesla.
    připraví zprávu ve výchozí poštovní aplikaci. Odešli ji v ní. Případně
    použij **Zkopírovat odkaz** a předej ho soukromě po ověření totožnosti.
    Kdo má odkaz, může nastavit heslo. Nezapisuj ho do deníku, tiketů ani logů.
-4. Odkaz platí jednou po dobu 30 minut. Po minutě lze vydat náhradní a tím
+4. Odkaz platí 24 hodin od vytvoření a lze ho použít jen jednou.
+   Dříve vydaným odkazům zůstává původní termín vypršení.
+   Po minutě lze vydat náhradní a tím
    předchozí vyřadit. Do zavření stránky je k dispozici **Zneplatnit odkaz**.
 5. Majitel otevře odkaz, nastaví heslo, uloží si nový obnovovací klíč a znovu
    se přihlásí. Teprve změna hesla ukončí relace na všech zařízeních.

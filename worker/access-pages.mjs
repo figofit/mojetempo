@@ -1,4 +1,5 @@
 // Network-only documents. No app cache, analytics, remote assets or persistent storage.
+import {resetHours} from './password-reset.mjs';
 const styles = `
 :root{color-scheme:dark;--accent:#dafe78;--muted:#b9c3be;--line:#36423d;font:16px/1.5 system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 32% 0%,#1d3028,transparent 58%),#0e1412;color:#f6faf8;display:grid;place-items:center;padding:clamp(12px,4vw,36px)}
@@ -99,7 +100,7 @@ const admin = `
     <input id="username" type="text" autocomplete="username" hidden readonly>
     <label>Tvoje heslo správce<input type="password" id="password" required autocomplete="current-password" maxlength="128"></label>
     <button id="submit" type="submit">Vytvořit odkaz</button>
-    <p class="small">Odkaz platí 30 minut a nahradí předchozí. Přihlášení zůstane aktivní až do změny hesla.</p>
+    <p class="small">Odkaz platí ${resetHours} hodin od vytvoření a nahradí předchozí. Přihlášení zůstane aktivní až do změny hesla.</p>
   </div>
 </form>
 <section id="done" hidden>
@@ -179,11 +180,12 @@ el('form').onsubmit=async e=>{
     el('form').hidden=true;el('done').hidden=false;
     el('success').textContent=receipt.url?'Odkaz je připravený':'Odkaz byl odeslán';
     el('recipient').textContent=user.login;
-    el('expires').textContent='Platí jednou do '+new Date(receipt.expiresAt).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})+'.';
+    const deadline=new Date(receipt.expiresAt).toLocaleString('cs-CZ',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Prague'});
+    el('expires').textContent='Odkaz můžeš použít jednou do '+deadline+' (pražský čas).';
     if(receipt.url){
       el('manual').hidden=false;
       if(receipt.canCompose){
-        const body='Ahoj,\n\nna tomto odkazu si nastavíš nové heslo do deníků ITFIT. Platí jen 30 minut a funguje jednou.\n\n'+receipt.url+'\n\nOdkaz, nové heslo i obnovovací klíč si nech pro sebe. Pokud jsi o změnu nežádal/a, ozvi se mi.\n\nMichal';
+        const body='Ahoj,\n\nna tomto odkazu si nastavíš nové heslo do deníků ITFIT. Odkaz platí ${resetHours} hodin od vytvoření, tedy do '+deadline+' (pražský čas). Funguje jen jednou.\n\n'+receipt.url+'\n\nOdkaz, nové heslo i obnovovací klíč si nech pro sebe. Pokud jsi o změnu nežádal/a, ozvi se mi.\n\nMichal';
         el('mail').href='mailto:'+encodeURIComponent(user.login).replace('%40','@')+'?subject='+encodeURIComponent('Obnova hesla do ITFITu')+'&body='+encodeURIComponent(body);
         el('mail').hidden=false;
       }
