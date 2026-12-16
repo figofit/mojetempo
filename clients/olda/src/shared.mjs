@@ -150,7 +150,12 @@ function letter(profile) {
   return `<button class="olda-letter" popovertarget="olda-letter-sheet"><span class="olda-seal">40</span><span><strong>Vzkaz k narozeninám</strong><small>${esc(profile.signature)} · otevřeš kdykoliv</small></span></button><div id="olda-letter-sheet" class="olda-sheet" popover><p class="eyebrow">OLDA 4.0</p><h2>Vzkaz k narozeninám</h2><p class="olda-letter-body">${esc(profile.dedication)}</p><p class="signature">${esc(profile.signature)}</p><button class="button secondary" popovertarget="olda-letter-sheet" popovertargetaction="hide">Zavřít</button></div>`;
 }
 
-const profileOf=state=>({...original.profile,...(personalSettings(state.settings).personalProfile||{})});
+const profileOf=state=>{
+  const profile={...original.profile,...(personalSettings(state.settings).personalProfile||{})};
+  // The offline template starts with a generic greeting until the private profile arrives.
+  if(!profile.salutation||profile.salutation==='Ahoj')profile.salutation='Oldo';
+  return profile;
+};
 const lockNote=ctx=>ctx.member||ctx.canWrite?'':`<p class="olda-readnote">${ctx.icon('shield')}<span>${ctx.signedIn?'Zápis odemkneš tlačítkem <b>Jen čtení</b> nahoře.':'Zapisujeme spolu s Michalem. Pro zápis se přihlas tlačítkem nahoře.'}</span></p>`;
 
 function sessionCard(entry,state,ctx,m,records) {
@@ -406,7 +411,7 @@ function renderSpolu(state,account,ctx) {
   const draft=document.querySelector('.desk-note[data-author="'+author+'"]');
   const noteRow=n=>`<article class="desk-message"><header><b>${OWNERS[n.author]}</b><span>${n.area==='jine'?'':AREAS[n.area]+' · '}${stamp(n.date)} ${n.date.slice(0,4)}</span>
     ${n.author===author?`<button class="olda-link" data-action="olda-remove-note" data-id="${esc(n.id)}" aria-label="Odebrat vlastní poznámku">Odebrat</button>`:''}</header><p>${esc(n.text)}</p></article>`;
-  const notes=`<section class="olda-card desk-notes"><h2>Poznámky</h2>
+  const notes=`<section class="olda-card desk-notes"><h2 id="desk-notes-title" tabindex="-1">Poznámky</h2>
     <form class="olda-form desk-note" data-author="${author}">
       <label for="desk-text">Vzkaz pro ${ctx.member?'Michala':'Oldu'}</label>
       <textarea id="desk-text" name="text" rows="3" maxlength="1000" required placeholder="Co tě napadlo?">${esc(draft?.elements.text.value)}</textarea>
@@ -427,6 +432,7 @@ function renderSpolu(state,account,ctx) {
 
   const addForm=ctx.canWrite?`<form class="olda-form olda-quest-add" data-olda-form="quest"><input name="title" maxlength="140" placeholder="Přidat nový úkol" aria-label="Nový úkol"><div class="olda-quest-opts">${ownerRadios('spolu')}<select name="area" aria-label="Oblast">${areaOptions('web')}</select><label class="olda-inline-check"><input type="checkbox" name="agenda" checked>Na příští setkání</label><button class="button secondary" type="button" data-action="olda-quest-add">Přidat</button></div></form>`:'';
   const tasks=`<section class="olda-card desk-tasks"><div class="olda-card-head"><h2>Na čem pracujeme</h2>
+    <button class="olda-link desk-jump" data-action="olda-notes-jump" aria-controls="desk-notes-title">Poznámky${lists.notes.length?' ('+lists.notes.length+')':''} ↓</button>
     ${ctx.canWrite&&next?'<button class="button secondary" data-action="olda-walk">Projít spolu</button>':''}</div>
     ${next}${groups}${!lists.open.length?'<p class="olda-hint">Pro tuto chvíli máme hotovo.</p>':''}
     ${lists.done.length?`<details><summary>Dokončeno (${lists.done.length})</summary><ul class="olda-quests">${lists.done.map(q=>questRow(q,ctx)).join('')}</ul></details>`:''}
@@ -743,6 +749,11 @@ const actions={
       memberDay=date;api.render();
       api.notify(answer==='yes'?'Hotovo, účast je zapsaná.':answer==='no'?'Tentokrát ne. Trénink se nepočítá.':'Odpověď je zrušená.');
     }finally{element.disabled=false;}
+  },
+  'olda-notes-jump':async()=>{
+    const title=document.querySelector('#desk-notes-title');
+    title?.focus({preventScroll:true});
+    title?.scrollIntoView({block:'start'});
   },
   'olda-post':async element=>{
     const form=element.closest('form'),{text,area}=formValues(element),mode=api.getAccount().diary?.mode;

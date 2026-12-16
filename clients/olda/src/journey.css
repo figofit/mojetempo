@@ -283,6 +283,11 @@ body[data-olda-view=together]:not(.olda-locked) .topbar{position:absolute;width:
 .desk-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start;margin-bottom:20px}
 .desk-side{display:grid;gap:20px;min-width:0}
 .desk-tasks .olda-card-head{flex-wrap:wrap}
+.desk-tasks .desk-jump{display:none}
+#desk-notes-title{scroll-margin-top:28px}
+@media(max-width:1020px){
+  .desk-tasks .desk-jump{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;font-size:14px}
+}
 .desk-tasks h2,.desk-notes h2{margin-top:0}
 .desk-group{margin-top:18px}
 .desk-group h3{color:var(--muted);font-weight:700;line-height:1.35;margin:0 0 4px;font-size:14px}
