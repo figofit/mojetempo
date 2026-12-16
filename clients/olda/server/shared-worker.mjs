@@ -12,7 +12,7 @@ export default {
     const secured=new Response(response.body,response);
     secured.headers.set('X-Robots-Tag','noindex, nofollow');
     secured.headers.set('X-Content-Type-Options','nosniff');
-    secured.headers.set('Referrer-Policy','same-origin');
+    if(!secured.headers.has('Referrer-Policy'))secured.headers.set('Referrer-Policy','same-origin');
     secured.headers.set('X-Frame-Options','DENY');
     return secured;
   }

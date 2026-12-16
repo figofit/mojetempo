@@ -15,7 +15,7 @@ test('Pages advanced-mode artifact keeps API code separate from the public Worke
     assert.ok(!publicFiles.includes('_worker.js'));
     const worker=await readFile(join(stage.publicDir,'_worker.js'),'utf8');
     assert.ok(worker.includes('CREATE TABLE IF NOT EXISTS accounts'));assert.ok(worker.includes('/api/diary'));
-    assert.deepEqual(JSON.parse(await readFile(join(stage.publicDir,'_routes.json'),'utf8')),{version:1,include:['/api/*'],exclude:[]});
+    assert.deepEqual(JSON.parse(await readFile(join(stage.publicDir,'_routes.json'),'utf8')),{version:1,include:['/api/*','/ucet/*'],exclude:[]});
     assert.ok(!pagesFiles.some(file=>file.includes('node_modules')||file==='package.json'||file==='README.md'));
   }finally{await rm(stage.directory,{recursive:true,force:true});}
 });

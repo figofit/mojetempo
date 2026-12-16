@@ -32,6 +32,35 @@ API vždy vyžaduje platnou přihlašovací relaci a odpovídající hlavičku
 `X-Tempo-Account`. Server rozhoduje o oprávnění sám. Odpovědi se neukládají do
 cache. Bez správně nakonfigurovaného ID není žádný účet správcem.
 
+## Obnova přístupu k existujícímu účtu
+
+V Síle zvol **Účet a zálohy → Uživatelé → Obnovit přístup**. V Oldově deníku
+otevři **Nastavení → Načíst přehled uživatelů → Obnovit přístup**. Po přihlášení
+správce můžeš použít i [přímý výběr účtu](https://sila.itfit.cz/ucet/sprava/).
+Na každé doméně se přihlašuješ samostatně. Účet deníků je společný.
+WordPress a ITFIT Vault mají vlastní přihlášení a vlastní obnovu hesla.
+
+1. Zkontroluj e-mail. U neověřené adresy si ji nejprve potvrď s majitelem účtu.
+2. K potvrzení použij svoje heslo správce. Při nastavené poště odešle ITFIT
+   odkaz přímo na uloženou adresu. Pro osobní předání zvol vytvoření odkazu.
+3. Bez nastavené pošty se nabízí osobní předání. **Otevřít e-mail k odeslání**
+   připraví zprávu ve výchozí poštovní aplikaci. Odešli ji v ní. Případně
+   použij **Zkopírovat odkaz** a předej ho soukromě po ověření totožnosti.
+   Kdo má odkaz, může nastavit heslo. Nezapisuj ho do deníku, tiketů ani logů.
+4. Odkaz platí jednou po dobu 30 minut. Po minutě lze vydat náhradní a tím
+   předchozí vyřadit. Do zavření stránky je k dispozici **Zneplatnit odkaz**.
+5. Majitel otevře odkaz, nastaví heslo, uloží si nový obnovovací klíč a znovu
+   se přihlásí. Teprve změna hesla ukončí relace na všech zařízeních.
+   Fotografie, historie, vazby na trenéra a data deníku zůstávají na stejném účtu.
+
+Přímé odesílání používá stejné nastavení Resendu jako pozvánky v příslušném
+nasazení. Vypni měření odkazů. Stránky pod `/ucet/` se načítají ze sítě.
+Sdílená databáze při startu používá i `migrations/0004_password_resets.sql`.
+Ukládá otisk odkazu, jeho platnost, účet, způsob předání a ID správce.
+Odkaz se zneplatní i při použití dosavadního obnovovacího klíče.
+Při úpravách samostatné aplikace Síla zkontroluj její seznam účtů a integraci
+v `worker/strength-accounts.mjs`. Přímý výběr účtu je na ní nezávislý.
+
 ## Pozvání a veřejná registrace
 
 Správce zadá e-mail a zvolí **Vytvořit pozvánku**. Odkaz zkopíruje a pošle

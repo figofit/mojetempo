@@ -9,7 +9,7 @@ function setupOrigin(env) {
   return null;
 }
 
-function mailReady(env) {
+export function mailReady(env) {
   return Boolean(env.RESEND_API_KEY?.trim() && env.ITFIT_ACCOUNT_FROM?.trim() && setupOrigin(env));
 }
 

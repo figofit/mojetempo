@@ -21,7 +21,7 @@ fallthrough = true
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/", "/index.html"]
+run_worker_first = ["/api/*", "/ucet/*", "/", "/index.html"]
 html_handling = "auto-trailing-slash"
 not_found_handling = "none"
 

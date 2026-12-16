@@ -1,5 +1,6 @@
 import tempo from './index.mjs';
 import {linkedStrength} from './legend-gateway.mjs';
+import {accountAsset} from './strength-accounts.mjs';
 
 export default {
   async fetch(request,env,ctx) {
@@ -19,6 +20,7 @@ export default {
       return tempo.fetch(new Request(url,request),env,ctx);
     }
     if(path==='/api/strength')return linkedStrength(request,env);
+    if(request.method==='GET'&&(path==='/sila/accounts.mjs'||path==='/service-worker.js'))return accountAsset(request,env);
     if(['/','/index.html','/manifest.webmanifest','/service-worker.js'].includes(path)||path.startsWith('/sila/')){
       return env.SILA_SERVICE.fetch(request);
     }

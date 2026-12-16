@@ -19,7 +19,7 @@ export async function preparePages({strength=false}={}) {
   await cp(join(ROOT,'dist'),publicDir,{recursive:true});
   const entry=strength?'worker/strength-gateway.mjs':'worker/index.mjs';
   await build({entryPoints:[join(ROOT,entry)],outfile:join(publicDir,'_worker.js'),bundle:true,format:'esm',platform:'browser',target:'es2022',loader:{'.sql':'text'},logLevel:'silent'});
-  const include=strength?['/','/index.html','/sila','/sila/*','/tempo','/tempo/*','/service-worker.js','/manifest.webmanifest','/api/*']:['/api/*'];
+  const include=strength?['/','/index.html','/sila','/sila/*','/tempo','/tempo/*','/service-worker.js','/manifest.webmanifest','/api/*','/ucet/*']:['/api/*','/ucet/*'];
   await writeFile(join(publicDir,'_routes.json'),JSON.stringify({version:1,include,exclude:[]}));
   return {directory,publicDir};
 }

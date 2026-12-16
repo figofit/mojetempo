@@ -2,6 +2,9 @@ import {linkTable,legendSettings} from './legend-link.mjs';
 import schema from '../migrations/0001_accounts.sql';
 import setupSchema from '../migrations/0002_account_setup.sql';
 import setupGuard from '../migrations/0003_guard_account_creation.sql';
+import resetSchema from '../migrations/0004_password_resets.sql';
+import {finishPasswordReset,issuePasswordReset} from './password-reset.mjs';
+import {accessPage} from './access-pages.mjs';
 import {recoveryPage} from './recovery.mjs';
 import { DEFAULT_SETTINGS, MODULES, validateEntry, strengthTargets, librarySettings } from '../domain.mjs';
 import { emptyDiary } from '../sync-rules.mjs';
@@ -38,7 +41,7 @@ function json(data,status=200,extra={}) {
 }
 async function initialize(db) {
   if(!initialized.has(db)) {
-    const tables=(schema+'\n'+setupSchema).split(';').map(sql=>sql.trim()).filter(Boolean);
+    const tables=[schema,setupSchema,resetSchema].join('\n').split(';').map(sql=>sql.trim()).filter(Boolean);
     initialized.set(db,db.batch([...tables,linkTable,setupGuard].map(sql=>db.prepare(sql))).catch(error=>{initialized.delete(db);throw error;}));
   }
   await initialized.get(db);
@@ -84,12 +87,13 @@ async function newSession(db,request,account) {
   const token=random(), now=Date.now();
   return {cookie:cookie(request,token),statements:[
     db.prepare('DELETE FROM sessions WHERE expires_at<=?').bind(now),
-    db.prepare('INSERT INTO sessions(token_hash,account_id,expires_at) SELECT ?,id,? FROM accounts WHERE id=?').bind(await digest(token),now+TTL,account.id),
+    db.prepare('INSERT INTO sessions(token_hash,account_id,expires_at) SELECT ?,id,? FROM accounts WHERE id=? AND salt=?').bind(await digest(token),now+TTL,account.id,account.salt),
   ]};
 }
 async function createSession(db,request,account) {
   const pending=await newSession(db,request,account);
-  await db.batch(pending.statements);
+  const [,inserted]=await db.batch(pending.statements);
+  if(!inserted.meta.changes)fail(409,'Přístup se změnil. Přihlas se znovu.');
   return pending.cookie;
 }
 function validateState(input) {
@@ -161,9 +165,14 @@ async function api(request,env) {
     if(!link)fail(400,setupLinkInvalid);
     const account={id:crypto.randomUUID(),login:link.login},salt=random(),recoveryCode=random();
     const contents={salt,passwordHash:await passwordHash(password,salt),recoveryHash:await digest(recoveryCode)};
-    const pending=await newSession(db,request,account);
+    const pending=await newSession(db,request,{...account,salt});
     await activateSetupLink(db,account,linkHash,contents,JSON.stringify(emptyDiary()),pending.statements,fail);
     return json({user:publicAccount(account,env),recoveryCode},201,{'Set-Cookie':pending.cookie});
+  }
+  if(path==='/api/password-reset/complete'&&method==='POST') {
+    await rate(db,request,path,'',15);
+    const data=await body(request,1024);
+    return json(await finishPasswordReset(db,env,data.token,validPassword(data.password),{random,digest,fail,passwordHash}));
   }
   if(['/api/login','/api/recover'].includes(path)&&method==='POST') {
     const data=await body(request),login=loginAddress(data.login),password=validPassword(data.password);
@@ -175,10 +184,11 @@ async function api(request,env) {
       const salt=random(),recoveryCode=random(),hash=await passwordHash(password,salt);
       const changed=await db.batch([
         db.prepare('UPDATE accounts SET password_hash=?,salt=?,recovery_hash=? WHERE id=? AND recovery_hash=?').bind(hash,salt,await digest(recoveryCode),account.id,account.recovery_hash),
-        db.prepare('DELETE FROM sessions WHERE account_id=?').bind(account.id),
+        db.prepare('DELETE FROM sessions WHERE account_id=? AND EXISTS(SELECT 1 FROM accounts WHERE id=? AND salt=?)').bind(account.id,account.id,salt),
+        db.prepare('DELETE FROM account_password_resets WHERE account_id=? AND account_salt=?').bind(account.id,account.salt),
       ]);
       if(!changed[0].meta.changes)fail(409,'Klíč už byl použit.');
-      return json({user:publicAccount(account,env),recoveryCode},200,{'Set-Cookie':await createSession(db,request,account)});
+      return json({user:publicAccount(account,env),recoveryCode},200,{'Set-Cookie':await createSession(db,request,{...account,salt})});
     }
     const hash=await passwordHash(password,account?.salt||'unknown-account-timing-padding');
     if(!account||!equal(hash,account.password_hash))fail(401,'E-mail nebo heslo nesouhlasí.');
@@ -200,6 +210,18 @@ async function api(request,env) {
     await rate(db,request,'admin-read',account.id,120);
     const [overview,registration]=await Promise.all([accountOverview(db,offset,env),registrationSettings(db,env)]);
     return json({...overview,registration});
+  }
+  if(path==='/api/admin/password-reset'&&['POST','DELETE'].includes(method)) {
+    if(accountRole(account,env)!=='admin')fail(403,'Obnovu přístupu může zahájit jen správce.');
+    const data=await body(request,2048);
+    if(method==='DELETE'){
+      if(typeof data.requestId!=='string'||!ids.test(data.requestId))fail(400,'Neplatný požadavek.');
+      await rate(db,request,'cancel-reset',account.id,30);
+      await db.prepare('DELETE FROM account_password_resets WHERE issued_by=? AND request_id=?').bind(account.id,data.requestId).run();
+      return json({ok:true});
+    }
+    await rate(db,request,'admin-reset',account.id,12);
+    return json(await issuePasswordReset(db,env,request,account,data,{random,digest,fail,passwordHash,equal}),201);
   }
   if(path==='/api/admin/invitations'&&method==='POST') {
     if(accountRole(account,env)!=='admin')fail(403,'Uživatele může pozvat pouze správce.');
@@ -295,6 +317,8 @@ export default {
     if(url.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
       url.protocol='https:';return Response.redirect(url.href,308);
     }
+    if(request.method==='GET'&&['/ucet/obnova/','/ucet/sprava/'].includes(url.pathname))
+      return accessPage(url.pathname==='/ucet/sprava/',random());
     if(new URL(request.url).pathname.startsWith('/api/')) {
       try{return await api(request,env);}
       catch(error){if(!(error instanceof APIError))console.error('Moje tempo API error',error?.name);return json({error:error instanceof APIError?error.message:'Server požadavek nedokončil. Tvoje místní data zůstávají uložená.'},error.status||503);}
