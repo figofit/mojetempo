@@ -1,3 +1,4 @@
+import {canReadDigi,registerDigi} from './digi.mjs';
 import {legendCard,legendActions} from './legend.mjs';
 import {pickerField,bindPicker} from './picker.mjs';
 import {splitKind,sideText,timedExercise,legendPlace,lookupExercise,exerciseOptions,searchExercises} from './exercise-index.mjs';
@@ -933,13 +934,16 @@ window.ITFIT_ORIGINAL={
   photoChronicle,
   catalog:settings=>exerciseOptions(settings),
   searchExercises,
-  views:{lifts:'Cviky',together:'Spolu'},
+  views:{lifts:'Cviky',together:'Spolu','it-digi':'IT – Digi'},
+  allowView:(view,account)=>view!=='it-digi'||canReadDigi(account),
+  keepView:(view,account)=>view==='it-digi'&&document.querySelector('#view-content itfit-digi')?.matchesAccount(account),
   moreViews:['plan','modules','settings','diary','chronicle'],
-  nav:{overview:'flame',stats:'calendar',lifts:'dumbbell',together:'sparkles',more:'layers'},
+  nav:{overview:'flame',stats:'calendar',lifts:'dumbbell',together:'sparkles','it-digi':'shield',more:'layers'},
   labels:{overview:'Středa',stats:'Týdny',lifts:'Cviky',together:'Spolu',diary:'Zápisy',chronicle:'Kronika',more:'Více',plan:'Tvůj plán',modules:'Návyky a moduly',settings:'Cíle a nastavení'},
-  render:{overview:renderStreda,stats:renderWeeks,lifts:renderLifts,together:renderSpolu},
+  render:{overview:renderStreda,stats:renderWeeks,lifts:renderLifts,together:renderSpolu,
+    'it-digi':(_,account)=>canReadDigi(account)?'<itfit-digi></itfit-digi>':''},
   actions,
-  connect(value){api=value;},
+  connect(value){api=value;registerDigi(api);},
   overview(state,account) {
     presentationRequested=false;offerId=null;memberDay=null;
     return privateWelcome(account);

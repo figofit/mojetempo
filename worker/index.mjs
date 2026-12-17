@@ -3,6 +3,8 @@ import schema from '../migrations/0001_accounts.sql';
 import setupSchema from '../migrations/0002_account_setup.sql';
 import setupGuard from '../migrations/0003_guard_account_creation.sql';
 import resetSchema from '../migrations/0004_password_resets.sql';
+import coachNotesSchema from '../migrations/0005_coach_notes.sql';
+import {coachNotes} from './coach-notes.mjs';
 import {finishPasswordReset,issuePasswordReset} from './password-reset.mjs';
 import {accessPage} from './access-pages.mjs';
 import {recoveryPage} from './recovery.mjs';
@@ -41,7 +43,7 @@ function json(data,status=200,extra={}) {
 }
 async function initialize(db) {
   if(!initialized.has(db)) {
-    const tables=[schema,setupSchema,resetSchema].join('\n').split(';').map(sql=>sql.trim()).filter(Boolean);
+    const tables=[schema,setupSchema,resetSchema,coachNotesSchema].join('\n').split(';').map(sql=>sql.trim()).filter(Boolean);
     initialized.set(db,db.batch([...tables,linkTable,setupGuard].map(sql=>db.prepare(sql))).catch(error=>{initialized.delete(db);throw error;}));
   }
   await initialized.get(db);
@@ -241,6 +243,10 @@ async function api(request,env) {
     return json({ok:true},200,{'Set-Cookie':cookie(request,'',0)});
   }
   const diary=await diaryAccess(db,account,request,env,fail),ownerId=diary.ownerId;
+  if(path==='/api/coach-notes'){
+    const result=await coachNotes(db,env,account,diary,request,{body,rate,fail});
+    return json(result,method==='POST'?201:200,{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
+  }
   if(path==='/api/legend-link'&&env.OLDA_DIARY==='olda'&&['GET','POST'].includes(method)){
     if(method==='POST')await rate(db,request,'legend-link',account.id,16);
     return json(await legendSettings(db,diary,method==='POST'?await body(request,120):undefined,fail));

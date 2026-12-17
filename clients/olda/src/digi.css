@@ -1,0 +1,61 @@
+/* A private notebook, independent of the mode switch for the shared diary. */
+body[data-olda-view="it-digi"] :is(.olda-mode,.diary-context,.olda-fab){display:none!important}
+itfit-digi{display:block;max-width:1080px;margin:0 auto 34px;min-width:0}
+itfit-digi [hidden]{display:none!important}
+itfit-digi svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.digi-head,.digi-lock,.digi-tools,.digi-kinds,.digi-nav,.digi-nav>div,.digi-note header,.digi-note footer,.digi-status{display:flex;align-items:center;gap:12px}
+.digi-head,.digi-tools,.digi-nav,.digi-status{justify-content:space-between;flex-wrap:wrap}
+.digi-head{margin:8px 0 20px}
+.digi-head h1{font-size:clamp(34px,4.2vw,56px);line-height:1.03;letter-spacing:-.025em;margin:4px 0 0}
+.digi-head p{margin:0;color:var(--lime)}
+.digi-lock{gap:7px;color:var(--lime);font-weight:650;font-size:14px;border:1px solid var(--line-strong);padding:9px 14px;border-radius:22px}
+itfit-digi .olda-card{margin:0;min-width:0}
+itfit-digi .digi-compose{border-color:var(--line-strong);background:linear-gradient(110deg,#c59d4e14,transparent 58%),var(--surface)}
+body #view-content itfit-digi .digi-compose form{display:grid;gap:13px;margin:0}
+.digi-compose form>label{font-weight:700;font-size:19px}
+.digi-compose textarea{width:100%;resize:vertical;min-height:84px;font:inherit;font-size:16px;line-height:1.5;padding:14px;box-sizing:border-box}
+.digi-compose small,.digi-status,.digi-note time{color:var(--muted);font-size:13px;line-height:1.45}
+.digi-kinds{gap:2px;background:#0003;border-radius:12px;padding:4px;margin-right:auto}
+.digi-kinds label{position:relative;margin:0}
+.digi-kinds input{position:absolute;width:1px;height:1px;opacity:0}
+.digi-kinds span,.digi-nav button,.digi-note button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;border:0;background:transparent;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;border-radius:9px;padding:6px 13px}
+.digi-kinds input:focus-visible+span{outline:2px solid currentColor}
+.digi-kinds input:checked+span,.digi-nav button[aria-pressed=true],.digi-note button[aria-pressed=true]{color:var(--lime);background:#d6b7651f}
+.digi-kinds label:hover span,.digi-nav button:hover,.digi-note button:hover{color:var(--lime)}
+.digi-tools .button{min-height:46px;padding:10px 24px}
+.digi-nav{margin-top:24px;gap:8px}
+.digi-nav>div{gap:4px}
+.digi-nav input{width:min(100%,276px);box-sizing:border-box;font-size:15px;min-height:44px}
+.digi-status{font-size:13px;min-height:38px;flex-wrap:nowrap}
+.digi-status button{font-size:13px;min-height:36px;margin-left:auto}
+.digi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.digi-note.olda-card{display:flex;flex-direction:column;gap:12px;padding:18px 22px 10px}
+.digi-note header{gap:10px;min-height:34px}
+.digi-note header>span{display:inline-flex;align-items:center;gap:7px;color:var(--lime);font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.digi-note header>span:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+body.skin-medieval .digi-note.is-info header>span,.digi-note.is-info header>span{color:#92cbd8}
+body.skin-medieval .digi-note.is-task header>span,.digi-note.is-task header>span{color:#b4d79a}
+.digi-note header button{margin-left:auto;padding:7px 10px}
+.digi-note:has([data-digi=pin][aria-pressed=true]){border-color:var(--lime)}
+.digi-note h2,.digi-note p{overflow-wrap:anywhere;white-space:pre-wrap}
+.digi-note h2{margin:0;font-size:21px;line-height:1.26}
+.digi-note p{font-size:15px;line-height:1.55;margin:9px 0 16px}
+.digi-note p:empty{display:none}
+.digi-note footer{margin-top:auto;border-top:1px solid var(--line);gap:16px;padding-top:4px;flex-wrap:wrap}
+.digi-note footer button{font-size:13px;padding:5px 0}
+.digi-note footer [data-digi=delete]{margin-left:auto;color:#f69e8c}
+@media(max-width:900px){
+  body #main-nav:has([href="#it-digi"]){grid-template-columns:repeat(6,minmax(0,1fr))}
+  body #main-nav:has([href="#it-digi"]) .nav-item{min-width:0;font-size:clamp(9px,2.7vw,11px)}
+}
+@media(max-width:680px){
+  .digi-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .digi-head{gap:6px;margin-top:0}.digi-lock{padding:7px 10px;font-size:12px}
+  itfit-digi .digi-compose,.digi-note.olda-card{padding:16px}
+  .digi-tools{gap:8px}.digi-tools .button{padding-inline:13px;flex:auto}
+  .digi-kinds{flex:auto}.digi-kinds label{flex:1}
+  .digi-kinds span{width:100%;padding-inline:8px;font-size:13px}
+  .digi-nav{margin-top:14px}.digi-nav input{width:100%;font-size:16px}
+  .digi-grid .digi-note footer{gap:13px}
+  .digi-note footer button{min-height:42px}
+}

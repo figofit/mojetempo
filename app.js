@@ -338,6 +338,8 @@ async function hydratePhotos(revision) {
 
 function render() {
   const calendarToday=localDate();
+  const allowView=view=>originalOlda?.allowView?.(view,getAccount())!==false;
+  if(!allowView(currentView))currentView='overview';
   if(oldaMember()&&!['overview','lifts','stats','together','chronicle','diary','more'].includes(currentView))currentView='more';
   if(originalOlda&&renderedDate&&renderedDate!==calendarToday){
     routineReference=advanceRoutineReference(routineReference,renderedDate,calendarToday);
@@ -349,7 +351,7 @@ function render() {
   const revision=++renderRevision;
   const stats=computeStats(visibleEntries(),state.settings);
   const navActive=view=>currentView===view||!!originalOlda&&view==='more'&&(originalOlda.moreViews||['plan','modules','settings']).includes(currentView);
-  $('#main-nav').innerHTML=Object.entries(originalOlda?.nav||viewIcons).map(([view,symbol])=>`<a href="#${view}" class="nav-item ${navActive(view)?'active':''}" ${navActive(view)?'aria-current="page"':''}>${icon(symbol)}<span>${viewLabel(view)}</span>${view==='diary'&&!originalOlda?`<small class="nav-count">${visibleEntries().length}</small>`:''}</a>`).join('');
+  $('#main-nav').innerHTML=Object.entries(originalOlda?.nav||viewIcons).filter(([view])=>allowView(view)).map(([view,symbol])=>`<a href="#${view}" class="nav-item ${navActive(view)?'active':''}" ${navActive(view)?'aria-current="page"':''}>${icon(symbol)}<span>${viewLabel(view)}</span>${view==='diary'&&!originalOlda?`<small class="nav-count">${visibleEntries().length}</small>`:''}</a>`).join('');
   $('#settings-nav').innerHTML=icon('settings')+'Cíle a nastavení';
   $('#settings-nav').classList.toggle('active',currentView==='settings');
   $('#demo-toggle').innerHTML=icon('eye')+(demo?'Zpět do mého deníku':'Prohlédnout ukázku');
@@ -369,7 +371,9 @@ function render() {
     const mode=document.querySelector('.olda-mode');
     if(mode){mode.hidden=oldaMember();mode.classList.toggle('is-on',canWrite);mode.setAttribute('aria-pressed',String(canWrite));mode.querySelector('.olda-mode-label').textContent=canWrite?'Zapisujeme spolu':signedIn?'Jen čtení':'Přihlásit k zápisu';}
   }
-  $('#view-content').innerHTML=allowed&&originalOlda?.render?.[currentView]?originalOlda.render[currentView](state,getAccount(),{today:localDate(),signedIn,canWrite,member:oldaMember(),icon,summary:renderTrainingSummary,history:()=>renderHistoryDashboard(state)}):originalOlda&&(!allowed||currentView==='overview')?originalOlda.overview(allowed?state:emptyDiary(),getAccount(),allowed?{week:trainingRoutineWeek(state,routineReference),previous:trainingRoutineWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),cardio:cardioWeek(state,routineReference),previousCardio:cardioWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),pulse:renderOverviewPulse(state),today:localDate(),signedIn,canWrite,icon}:{}):renderers[currentView]();
+  if(!originalOlda?.keepView?.(currentView,getAccount())){
+    $('#view-content').innerHTML=allowed&&originalOlda?.render?.[currentView]?originalOlda.render[currentView](state,getAccount(),{today:localDate(),signedIn,canWrite,member:oldaMember(),icon,summary:renderTrainingSummary,history:()=>renderHistoryDashboard(state)}):originalOlda&&(!allowed||currentView==='overview')?originalOlda.overview(allowed?state:emptyDiary(),getAccount(),allowed?{week:trainingRoutineWeek(state,routineReference),previous:trainingRoutineWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),cardio:cardioWeek(state,routineReference),previousCardio:cardioWeek(state,new Date(new Date(routineReference).setDate(new Date(routineReference).getDate()-7))),pulse:renderOverviewPulse(state),today:localDate(),signedIn,canWrite,icon}:{}):renderers[currentView]();
+  }
   if(originalOlda)flattenOldaDetails($('#view-content'));
   if(allowed&&(currentView==='stats'&&!(originalOlda&&state.settings.trainingHistory)||currentView==='overview'&&!originalOlda))$('#view-content .page-heading, #view-content .today-panel')?.insertAdjacentHTML('afterend',renderTrainingSummary());
   if(currentView==='modules'&&allowed)$('#view-content').insertAdjacentHTML('beforeend',renderHabitJournal(state.settings,habitJournalDate)+renderPersonalFields(state.settings,{coached:coachingEnabled()}));
@@ -1106,6 +1110,7 @@ onAccountChange(async account=>{
       document.querySelectorAll('dialog[open]:not(#account-dialog)').forEach(dialog=>dialog.close());
       state=emptyDiary();render();return;
     }
+    if(originalOlda?.allowView?.(currentView,account)===false){render();return;}
     if(account.status==='Uloženo v účtu'&&!settingsDirty&&!planDirty&&!document.querySelector('dialog[open]')) {
       const saved=await loadState();if(saved&&(!same(saved,state)||renderedAccountRole!==account.user?.role)){state={...saved,settings:validatedSettings(saved.settings)};render();syncChannel?.postMessage('changed');}
     }

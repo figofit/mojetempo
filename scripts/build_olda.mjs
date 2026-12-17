@@ -15,7 +15,7 @@ export async function buildOlda({root=path.join(repoRoot,'clients/olda'),output=
   for(const file of files){const to=path.join(out,file);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(path.join(source,file),to);}
   fs.copyFileSync(path.join(source,'app.js'),path.join(out,'tempo-app.js'));
   fs.copyFileSync(path.join(root,'src/shared.mjs'),path.join(out,'olda-shared.mjs'));
-  for(const file of ['member.mjs','journey.mjs','reorder.mjs','picker.mjs','legend.mjs','citadel.svg']){
+  for(const file of ['digi.mjs','member.mjs','journey.mjs','reorder.mjs','picker.mjs','legend.mjs','citadel.svg']){
     fs.writeFileSync(path.join(out,file),read(file).replaceAll("from '../../../","from './"));
     files.push(file);
   }
@@ -25,7 +25,7 @@ export async function buildOlda({root=path.join(repoRoot,'clients/olda'),output=
   const safe=value=>JSON.stringify(value).replaceAll('<','\\u003c');
   const dialogs=fs.readFileSync(path.join(source,'index.html'),'utf8').split('    <dialog id="entry-dialog"')[1].split('    <div id="toast"')[0];
   let html=read('index.html');
-  const css=fs.readFileSync(path.join(source,'styles.css'),'utf8')+'\n'+read('styles.css')+'\n'+read('cloud.css')+'\n'+read('shared.css')+'\n'+read('flow.css')+'\n'+read('journey.css');
+  const css=fs.readFileSync(path.join(source,'styles.css'),'utf8')+'\n'+read('styles.css')+'\n'+read('cloud.css')+'\n'+read('shared.css')+'\n'+read('flow.css')+'\n'+read('journey.css')+'\n'+read('digi.css');
   const values={'/*__CSS__*/':css,'/*__DATA__*/':safe(seed),'/*__ASSETS__*/':'{}','/*__CONFIG__*/':'{"mode":"shared"}','/*__CORE__*/':read('core.js'),'/*__CLOUD__*/':read('cloud.js'),'/*__APP__*/':read('app.js')};
   for(const [key,value] of Object.entries(values))html=html.replace(key,()=>value);
   html=html.replace('</head>','<meta name="tempo-diary" content="olda"><meta name="tempo-build" content="__TEMPO_VERSION__"><link rel="stylesheet" href="./vendor/leaflet/leaflet.css"></head>');
