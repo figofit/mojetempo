@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {testDatabase,fixtureSetupLink} from './test-db.mjs';
 import {canReadDigi} from '../clients/olda/src/digi.mjs';
+import {digitalWork} from '../collab.mjs';
 
 const {outputFiles:[bundle]}=await build({entryPoints:['clients/olda/server/shared-worker.mjs'],
   bundle:true,format:'esm',platform:'neutral',write:false,loader:{'.sql':'text'},logLevel:'silent'});
@@ -82,4 +83,87 @@ test('Private notes never enter the shared diary and edits require the current r
   assert.equal(sqlite.prepare('SELECT count(*) n FROM diary_history').get().n,0);
   assert.equal((await send(coach,'DELETE',archived)).status,200);
   assert.deepEqual((await send(coach)).json.notes,[]);
+});
+
+const transferPath='/api/coach-notes/transfer';
+const preview=(note,owner)=>({id:note.id,revision:1,ownerId:owner.id,confirmed:true,
+  target:'note',area:'web',text:'Approved title\nOnly this text goes to Spolu.'});
+
+test('Only a confirmed, reviewed message enters Spolu once, with its private original archived',async t=>{
+  const {send,coach,owner,other,note,sqlite}=await setup(t);
+  const read=async user=>(await send(user,'GET',null,'/api/diary')).json;
+  const start=await read(owner);
+  const previous={id:'note-before',text:'Existing message',area:'jine',author:'olda',at:10,date:'2026-01-05'};
+  start.state.settings.collabNotes=[previous];
+  assert.equal((await send(owner,'PUT',start,'/api/diary')).status,200);
+  const before=await read(owner);
+  assert.equal((await send(coach,'POST',note)).status,201);
+  const approved=preview(note,owner);
+  const transfer=(user,patch={})=>send(user,'POST',{...approved,...patch},transferPath);
+  for(const user of [owner,other,null])assert.equal((await transfer(user)).status,user?403:401);
+  assert.equal((await send(coach,'GET',null,transferPath)).status,405);
+  assert.equal((await send(coach,'POST',approved,transferPath,{Origin:'https://wrong.test'})).status,403);
+  for(const patch of [{confirmed:false},{confirmed:undefined},{ownerId:other.id},{revision:0},{text:'  '},
+    {target:'unknown'},{text:'x'.repeat(1001)},{area:'trenink'}])assert.equal((await transfer(coach,patch)).status,400);
+  assert.equal((await transfer(coach,{revision:2})).status,409);
+  assert.equal((await transfer(coach,{id:crypto.randomUUID()})).status,409);
+  assert.deepEqual(await read(owner),before);
+  assert.equal((await send(coach)).json.notes[0].archived,false);
+  const result=await transfer(coach,{author:'olda',extra:note.text});
+  assert.equal(result.status,201);
+  assert.deepEqual(result.json,{ok:true});
+  assert.equal((await transfer(coach)).status,409);
+  assert.equal((await transfer(coach,{revision:2})).status,409);
+  const shared=await read(owner);
+  assert.deepEqual(await read(coach),shared);
+  assert.equal(shared.revision,before.revision+1);
+  const {notes}=digitalWork(shared.state);
+  assert.equal(notes.length,2);
+  assert.deepEqual(notes[1],previous);
+  assert.equal(notes[0].author,'michal');
+  assert.equal(notes[0].text,approved.text);
+  assert.equal(notes[0].area,'web');
+  assert.deepEqual(shared.state.entries,before.state.entries);
+  assert.ok(!JSON.stringify(shared).includes('Private draft'));
+  assert.ok(!JSON.stringify(shared).includes(note.id));
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM diary_history WHERE state LIKE '%Private draft%'").get().n,0);
+  const [archived]=(await send(coach)).json.notes;
+  assert.equal(archived.archived,true);
+  assert.equal(archived.text,note.text);
+  assert.equal(archived.revision,2);
+});
+
+test('Task conversion preserves title, description and agenda, with no silent truncation or duplicate transfer',async t=>{
+  const {send,coach,owner,note}=await setup(t);
+  assert.equal((await send(coach,'POST',note)).status,201);
+  const draft={...preview(note,owner),target:'task',owner:'spolu',agenda:true,area:'site'};
+  const post=patch=>send(coach,'POST',{...draft,...patch},transferPath);
+  for(const patch of [{text:'x'.repeat(141)},{text:'Title\n'+'y'.repeat(501)},{owner:'unknown'},{agenda:'yes'},{area:'trenink'}]){
+    assert.equal((await post(patch)).status,400);
+  }
+  const responses=await Promise.all([post(),post()]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
+  const {state}=(await send(owner,'GET',null,'/api/diary')).json;
+  const {open,pinned,notes}=digitalWork(state);
+  assert.equal(open.length,1);
+  assert.equal(notes.length,0);
+  assert.deepEqual(open,pinned);
+  assert.equal(open[0].owner,'spolu');
+  assert.equal(open[0].area,'site');
+  assert.equal(open[0].title+'\n'+open[0].note,draft.text);
+  assert.ok(!JSON.stringify(state).includes('Private draft'));
+});
+
+test('An interrupted transfer rolls back the shared write and keeps the private source active',async t=>{
+  const {send,coach,owner,note,sqlite}=await setup(t);
+  await send(coach,'POST',note);
+  const state=async()=>(await send(owner,'GET',null,'/api/diary')).json;
+  const before=await state();
+  sqlite.exec("CREATE TRIGGER stop_archive BEFORE UPDATE ON coach_notes BEGIN SELECT RAISE(ABORT,'test rollback'); END");
+  const logger=t.mock.method(console,'error',()=>{});
+  assert.equal((await send(coach,'POST',preview(note,owner),transferPath)).status,503);
+  assert.equal(logger.mock.callCount(),1);
+  assert.deepEqual(await state(),before);
+  assert.equal((await send(coach)).json.notes[0].archived,false);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM diary_history').get().n,0);
 });

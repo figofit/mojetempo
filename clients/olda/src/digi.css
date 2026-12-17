@@ -44,6 +44,27 @@ body.skin-medieval .digi-note.is-task header>span,.digi-note.is-task header>span
 .digi-note footer{margin-top:auto;border-top:1px solid var(--line);gap:16px;padding-top:4px;flex-wrap:wrap}
 .digi-note footer button{font-size:13px;padding:5px 0}
 .digi-note footer [data-digi=delete]{margin-left:auto;color:#f69e8c}
+.digi-note footer [data-digi=transfer],.digi-status a{color:var(--lime);font-weight:700}
+.digi-note footer [data-digi=transfer]{margin-left:auto}
+.digi-note footer [data-digi=transfer]:hover{text-decoration:underline}
+.digi-transfer{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:22px;width:min(560px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 26px);padding:0;margin:auto;overflow:auto;overscroll-behavior:contain}
+.digi-transfer::backdrop{background:#080604bd;backdrop-filter:blur(4px)}
+body #view-content itfit-digi .digi-transfer form{display:grid;gap:16px;padding:24px;margin:0}
+.digi-transfer p,.digi-transfer h2{margin:0}
+.digi-transfer h2{font-size:clamp(23px,4vw,30px);margin-top:5px}
+.digi-transfer form>p,.digi-preview small{color:var(--muted);font-size:14px;line-height:1.45}
+.digi-transfer header p{color:var(--lime)}
+.digi-transfer .digi-transfer-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.digi-transfer label,.digi-preview{display:grid;gap:6px;margin:0;font-size:15px;font-weight:600;min-width:0}
+.digi-transfer select,.digi-transfer textarea{font:inherit;font-weight:400;font-size:16px;min-width:0;width:100%;min-height:44px}
+.digi-transfer textarea{line-height:1.5;padding:12px;resize:vertical;min-height:110px}
+.digi-transfer .digi-agenda{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.digi-agenda input[type=checkbox]{width:19px;height:19px;flex-shrink:0;accent-color:var(--lime)}
+.digi-preview small{font-weight:400}
+.digi-transfer [role=alert]:empty{display:none}
+.digi-transfer [role=alert]{color:#ffb596}
+.digi-transfer footer{display:flex;justify-content:flex-end;gap:12px}
+.digi-transfer button:disabled{opacity:.55}
 @media(max-width:900px){
   body #main-nav:has([href="#it-digi"]){grid-template-columns:repeat(6,minmax(0,1fr))}
   body #main-nav:has([href="#it-digi"]) .nav-item{min-width:0;font-size:clamp(9px,2.7vw,11px)}
@@ -58,4 +79,11 @@ body.skin-medieval .digi-note.is-task header>span,.digi-note.is-task header>span
   .digi-nav{margin-top:14px}.digi-nav input{width:100%;font-size:16px}
   .digi-grid .digi-note footer{gap:13px}
   .digi-note footer button{min-height:42px}
+}
+@media(max-width:540px){
+  body #view-content itfit-digi .digi-transfer form{padding:18px 16px;gap:13px}
+  .digi-transfer .digi-transfer-row,.digi-transfer footer{gap:8px}
+  .digi-transfer .digi-agenda{font-size:13px}
+  .digi-transfer footer button{padding-inline:13px;flex:auto;min-height:44px}
+  .digi-grid .digi-note footer{column-gap:12px;row-gap:0}
 }

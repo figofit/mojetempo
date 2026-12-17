@@ -933,7 +933,7 @@ async function action(name,element) {
 
 if(originalOlda)window.addEventListener('olda-editing',()=>render());
 // The personal client renders its own screens and writes through the same shared diary.
-originalOlda?.connect?.({persist,compressPhoto,savePhoto,deletePhoto,render:()=>render(),notify,getState:()=>state,getAccount,openEntry:(id,preset)=>openEntry(id,preset),canWrite:()=>getAccount().diary?.mode==='coach'&&document.body.classList.contains('olda-editing')});
+originalOlda?.connect?.({persist,syncCloud,compressPhoto,savePhoto,deletePhoto,render:()=>render(),notify,getState:()=>state,getAccount,openEntry:(id,preset)=>openEntry(id,preset),canWrite:()=>getAccount().diary?.mode==='coach'&&document.body.classList.contains('olda-editing')});
 document.addEventListener('click',event=>{
   const oldPage=event.target.closest('[data-page]');if(originalOlda&&oldPage){location.hash=originalOlda.routes[oldPage.dataset.page]||'overview';return;}
   const exerciseFilterButton=event.target.closest('[data-exercise-filter]');if(exerciseFilterButton){exerciseFilter=exerciseFilterButton.dataset.exerciseFilter;renderExerciseLibrary();return;}

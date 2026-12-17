@@ -16,6 +16,23 @@ const settle=(state,patch)=>({...state,settings:{...state.settings,...patch},onb
 const clip=(value,max)=>{const text=String(value||'').trim().replace(/\s+/g,' ');return text.length>max?text.slice(0,max-1).trimEnd()+'…':text;};
 
 // Keep conversation separate from completed work, tasks and workout notes.
+// Validate the full preview on both sides. A longer private draft is never
+// silently clipped to the smaller limits of the shared board.
+export function spoluPreview({target,text,area,owner,agenda}){
+  if(!COLLAB_AREAS.includes(area)||area==='trenink')throw new Error('Vyber téma ve Spolu.');
+  const value=typeof text==='string'?text.trim():'';
+  if(!value)throw new Error('Napiš text, který uvidí Olda.');
+  if(target==='note'){
+    if(value.length>1000)throw new Error('Zkrať poznámku na 1 000 znaků. Teď má '+value.length+'.');
+    return {text:value,area};
+  }
+  if(target!=='task'||!COLLAB_OWNERS.includes(owner)||typeof agenda!=='boolean')throw new Error('Zkontroluj nastavení úkolu.');
+  const [first,...rest]=value.split('\n'),title=first.trim(),note=rest.join('\n').trim();
+  if(title.length>140)throw new Error('První řádek může mít nejvýš 140 znaků. Další text dej na nový řádek.');
+  if(note.length>500)throw new Error('Zkrať popis úkolu na 500 znaků nebo vyber poznámku.');
+  return {title,note,owner,agenda,area};
+}
+
 export function addCollabNote(state,{text,area='jine'},mode,today=localDate()){
   const author=mode==='owner'?'olda':mode==='coach'?'michal':null;
   const notes=state.settings.collabNotes||[],value=String(text||'').trim();

@@ -243,8 +243,8 @@ async function api(request,env) {
     return json({ok:true},200,{'Set-Cookie':cookie(request,'',0)});
   }
   const diary=await diaryAccess(db,account,request,env,fail),ownerId=diary.ownerId;
-  if(path==='/api/coach-notes'){
-    const result=await coachNotes(db,env,account,diary,request,{body,rate,fail});
+  if(path==='/api/coach-notes'||path==='/api/coach-notes/transfer'){
+    const result=await coachNotes(db,env,account,diary,request,{body,rate,fail,transfer:path.endsWith('/transfer'),maxState:MAX_STATE});
     return json(result,method==='POST'?201:200,{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
   }
   if(path==='/api/legend-link'&&env.OLDA_DIARY==='olda'&&['GET','POST'].includes(method)){
